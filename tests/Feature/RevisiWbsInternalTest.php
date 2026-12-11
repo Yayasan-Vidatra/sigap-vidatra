@@ -9,9 +9,7 @@ use App\Enums\JenisPelapor;
 use App\Enums\KedudukanTerlapor;
 use App\Enums\Peran;
 use App\Enums\StatusLaporan;
-use App\Filament\Pages\KodeAksesWbs as HalamanKodeAkses;
 use App\Filament\Resources\Pengaduan\Pages\ListPengaduan;
-use App\Http\Controllers\WbsController;
 use App\Models\Kategori;
 use App\Models\Laporan;
 use App\Models\LogAudit;
@@ -22,11 +20,10 @@ use App\Models\Unit;
 use App\Models\User;
 use App\Services\Lampiran\PemeriksaBerkas;
 use App\Services\Pengaduan\PenangananPengaduan;
+use App\Services\Pengaturan\PencatatPerubahanPengaturan;
 use App\Services\Wbs\AksesWbs;
-use App\Services\Wbs\KodeAksesWbs;
 use App\Services\Wbs\TokenFormulirWbs;
 use Database\Seeders\KontenPublikSeeder;
-use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -34,34 +31,30 @@ use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 use Livewire\Livewire;
 use Tests\Concerns\MembuatBerkasUji;
-use Tests\Concerns\MembukaKanalWbs;
 use Tests\Concerns\MemecahkanAltcha;
 use Tests\Concerns\MengunggahLampiran;
 use Tests\TestCase;
 
 /**
- * Revisi 20-11 (log deviasi, status Diusulkan): WBS hanya internal dengan kode akses, Lacak dipisah, tidak anonim,
+ * Revisi 20-11 (log deviasi, status Diusulkan): WBS hanya internal (tanpa kode akses sejak keputusan 11-12), Lacak dipisah, tidak anonim,
  * PT Vidatra Jaya Makmur sebagai unit khusus WBS, kedudukan "Lain-lain", berkas ZIP, dan tautan Google Drive.
  * Bagian lain diuji di WbsControllerTest (formulir dan identitas wajib) dan LacakWbsTest (Lacak WBS).
  */
 class RevisiWbsInternalTest extends TestCase
 {
     use MembuatBerkasUji;
-    use MembukaKanalWbs;
     use MemecahkanAltcha;
     use MengunggahLampiran;
     use RefreshDatabase;
 
-    public function test_wbs_entry_page_shows_the_access_code_step_with_noindex_and_no_cookie(): void
+    public function test_wbs_entry_page_opens_the_assurance_directly_with_noindex_and_no_cookie(): void
     {
-        $this->aturKodeAkses('Petunjuk: tahun berdirinya Yayasan Vidatra');
-
         $response = $this->get('/wbs');
 
         $response->assertOk()->assertInertia(fn (Assert $page) => $page
-            ->component('Wbs/Akses')
-            ->where('dibuka', true)
-            ->where('petunjuk', 'Petunjuk: tahun berdirinya Yayasan Vidatra'));
+            ->component('Wbs/Jaminan')
+            ->missing('dibuka')
+            ->missing('petunjuk'));
         $response->assertHeader('X-Robots-Tag', 'noindex, nofollow');
         $response->assertSee('<meta name="robots" content="noindex,nofollow">', false);
         $this->assertSame([], $response->headers->getCookies());
@@ -74,114 +67,25 @@ class RevisiWbsInternalTest extends TestCase
         $this->assertStringNotContainsStringIgnoringCase('wbs', (string) file_get_contents(public_path('robots.txt')));
     }
 
-    public function test_channel_without_a_configured_code_says_it_is_not_open(): void
-    {
-        $this->get('/wbs')->assertInertia(fn (Assert $page) => $page
-            ->where('dibuka', false)
-            ->where('pesanTutup', 'Kanal belum dibuka, hubungi Tim WBS.'));
-
-        $this->postJson('/wbs/akses', ['kode' => 'apa saja', 'altcha' => $this->solusiAltcha()])
-            ->assertStatus(423)
-            ->assertJsonPath('message', 'Kanal belum dibuka, hubungi Tim WBS.');
-    }
-
-    public function test_wrong_code_gets_a_general_message_and_the_right_code_opens_the_assurance(): void
-    {
-        $kode = $this->aturKodeAkses();
-
-        $this->postJson('/wbs/akses', ['kode' => $kode.'x', 'altcha' => $this->solusiAltcha()])
-            ->assertUnprocessable()
-            ->assertJsonPath('errors.kode.0', 'Kode akses tidak sesuai.')
-            ->assertJsonMissingPath('tokenAkses');
-
-        $benar = $this->postJson('/wbs/akses', ['kode' => '  '.strtoupper($kode).' ', 'altcha' => $this->solusiAltcha()]);
-
-        $benar->assertOk()->assertJsonStructure(['tokenAkses', 'jaminan' => ['berkasJaminan', 'saluran']]);
-        $this->assertTrue(KodeAksesWbs::tokenSah($benar->json('tokenAkses')));
-        $this->assertSame([], $benar->headers->getCookies());
-    }
-
-    public function test_every_code_attempt_needs_a_fresh_captcha(): void
-    {
-        $kode = $this->aturKodeAkses();
-        $solusi = $this->solusiAltcha();
-
-        $this->postJson('/wbs/akses', ['kode' => $kode])->assertJsonValidationErrors('altcha');
-        $this->postJson('/wbs/akses', ['kode' => 'salah', 'altcha' => $solusi])->assertJsonValidationErrors('kode');
-        $this->postJson('/wbs/akses', ['kode' => $kode, 'altcha' => $solusi])->assertJsonValidationErrors('altcha');
-    }
-
-    public function test_access_token_expires(): void
-    {
-        $this->freezeTime();
-        $token = $this->tokenAkses();
-
-        $this->postJson('/wbs/lapor/buka', ['token_akses' => $token])->assertOk();
-
-        $this->travel(KodeAksesWbs::masaTokenMenit() + 1)->minutes();
-
-        $this->postJson('/wbs/lapor/buka', ['token_akses' => $token])
-            ->assertStatus(419)
-            ->assertJsonPath('message', WbsController::PESAN_TOKEN_AKSES);
-        $this->getJson('/wbs/lapor/token', ['X-Token-Akses' => $token])->assertStatus(419);
-    }
-
-    public function test_code_is_stored_only_as_a_hash_and_its_change_is_logged_without_the_value(): void
+    public function test_migration_removes_the_access_code_settings_but_keeps_their_history(): void
     {
         $ketua = User::factory()->peran(Peran::KetuaTimWbs)->denganMfa()->create();
-        $kode = 'Rahasia'.random_int(1000, 9999);
+        Pengaturan::factory()->create(['kunci' => 'wbs.kode_akses_hash', 'nilai' => Hash::make('rahasia')]);
+        Pengaturan::factory()->create(['kunci' => 'wbs.petunjuk_kode_akses', 'nilai' => 'Petunjuk lama']);
+        Pengaturan::factory()->create(['kunci' => Pengaturan::WBS_SALURAN_SUREL, 'nilai' => 'wbs@vidatra.sch.id']);
+        app(PencatatPerubahanPengaturan::class)->catat($ketua, 'pengaturan:wbs.kode_akses_hash', [], ['kode_akses' => 'diubah'], rahasia: ['kode_akses']);
+        app(PencatatPerubahanPengaturan::class)->catat($ketua, 'pengaturan:wbs.petunjuk_kode_akses', ['nilai' => null], ['nilai' => 'Petunjuk lama']);
+        $riwayat = RiwayatPengaturan::query()->orderBy('id')->get()->toArray();
+        $log = LogAudit::query()->orderBy('id')->get()->toArray();
 
-        app(KodeAksesWbs::class)->simpan($ketua, $kode, 'Petunjuk baru');
+        (require database_path('migrations/2026_12_11_055911_hapus_pengaturan_kode_akses_wbs.php'))->up();
 
-        $tersimpan = Pengaturan::query()->where('kunci', Pengaturan::WBS_KODE_AKSES)->value('nilai');
-        $this->assertNotSame($kode, $tersimpan);
-        $this->assertStringNotContainsString($kode, $tersimpan);
-        $this->assertTrue(Hash::check(mb_strtolower($kode), $tersimpan));
-        $this->assertTrue(KodeAksesWbs::cocok($kode));
-
-        $riwayat = RiwayatPengaturan::query()->where('kolom', 'kode_akses')->sole();
-        $this->assertSame(RiwayatPengaturan::NILAI_RAHASIA, $riwayat->nilai_baru);
-        $this->assertNull($riwayat->nilai_lama);
-        $this->assertSame(0, RiwayatPengaturan::query()->where('nilai_baru', 'like', "%{$kode}%")->count());
-        $this->assertSame(0, LogAudit::query()->where('objek', 'like', "%{$kode}%")->count());
-        $this->assertDatabaseHas('riwayat_pengaturan', ['kolom' => 'nilai', 'nilai_baru' => 'Petunjuk baru']);
-
-        // Menyimpan petunjuk saja tidak mengubah kode dan tidak mencatat perubahan kode.
-        app(KodeAksesWbs::class)->simpan($ketua, null, 'Petunjuk baru');
-        $this->assertSame($tersimpan, Pengaturan::query()->where('kunci', Pengaturan::WBS_KODE_AKSES)->value('nilai'));
-        $this->assertSame(1, RiwayatPengaturan::query()->where('kolom', 'kode_akses')->count());
-    }
-
-    public function test_only_super_admin_and_ketua_tim_wbs_manage_the_code_and_the_old_code_is_never_shown(): void
-    {
-        $this->aturKodeAkses();
-
-        foreach ([Peran::SuperAdmin, Peran::KetuaTimWbs] as $peran) {
-            $this->actingAs(User::factory()->peran($peran)->denganMfa()->create());
-            $this->get('/panel/pengaturan/kode-akses-wbs')->assertOk();
-            Livewire::test(HalamanKodeAkses::class)->assertFormSet(['kode_baru' => null, 'kode_baru_confirmation' => null]);
-        }
-
-        $ketua = User::factory()->peran(Peran::KetuaTimWbs)->denganMfa()->create();
-        $this->actingAs($ketua);
-        Livewire::test(HalamanKodeAkses::class)
-            ->fillForm(['kode_baru' => 'kodeBaru123', 'kode_baru_confirmation' => 'kodeBaru123', 'petunjuk' => 'Petunjuk dari Ketua'])
-            ->call('simpan')
-            ->assertHasNoFormErrors()
-            ->assertFormSet(['kode_baru' => null, 'petunjuk' => 'Petunjuk dari Ketua']);
-        $this->assertTrue(KodeAksesWbs::cocok('kodebaru123'));
-
-        foreach ([Peran::AdminPengaduan, Peran::AnggotaTimWbs, Peran::DewanPengawas, Peran::KepalaSekolah] as $peran) {
-            $user = User::factory()->peran($peran)->denganMfa()->create(['unit_id' => $peran->wajibUnit() ? Unit::factory()->create()->id : null]);
-            $this->actingAs($user)->get('/panel/pengaturan/kode-akses-wbs')->assertForbidden();
-
-            try {
-                app(KodeAksesWbs::class)->simpan($user, 'dicoba123', null);
-                $this->fail('Peran '.$peran->value.' tidak boleh mengubah kode akses.');
-            } catch (AuthorizationException) {
-                $this->assertTrue(KodeAksesWbs::cocok('kodebaru123'));
-            }
-        }
+        $this->assertDatabaseMissing('pengaturan', ['kunci' => 'wbs.kode_akses_hash']);
+        $this->assertDatabaseMissing('pengaturan', ['kunci' => 'wbs.petunjuk_kode_akses']);
+        $this->assertSame('wbs@vidatra.sch.id', Pengaturan::nilai(Pengaturan::WBS_SALURAN_SUREL));
+        $this->assertCount(2, $riwayat);
+        $this->assertSame($riwayat, RiwayatPengaturan::query()->orderBy('id')->get()->toArray());
+        $this->assertSame($log, LogAudit::query()->orderBy('id')->get()->toArray());
     }
 
     public function test_public_pages_no_longer_mention_wbs(): void
@@ -212,7 +116,7 @@ class RevisiWbsInternalTest extends TestCase
         $this->actingAs($admin);
         Livewire::test(ListPengaduan::class)->assertSee('SD YPVDP')->assertDontSee('PT Vidatra Jaya Makmur');
 
-        $this->postJson('/wbs/lapor/buka', ['token_akses' => $this->tokenAkses()])
+        $this->postJson('/wbs/lapor/buka')
             ->assertJsonPath('unit', fn ($unit): bool => collect($unit)->pluck('id')->contains($ptVjm->id));
     }
 
@@ -386,7 +290,6 @@ class RevisiWbsInternalTest extends TestCase
     private function isianWbs(array $ubah = []): array
     {
         return [
-            'token_akses' => $this->tokenAkses(),
             'token' => TokenFormulirWbs::terbitkan(),
             'nama' => 'Andi Pratama',
             'email' => 'andi@example.com',

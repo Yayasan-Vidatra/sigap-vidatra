@@ -47,12 +47,11 @@ class KontenPublikSeederTest extends TestCase
         }
     }
 
-    public function test_the_draft_seeds_the_access_code_hint_but_never_a_code(): void
+    public function test_the_seeder_no_longer_adds_an_access_code_hint(): void
     {
         $this->seed(KontenPublikSeeder::class);
 
-        $this->assertSame('Petunjuk: tahun berdirinya Yayasan Vidatra', Pengaturan::nilai(Pengaturan::WBS_PETUNJUK_KODE_AKSES));
-        $this->assertNull(Pengaturan::nilai(Pengaturan::WBS_KODE_AKSES));
+        $this->assertSame(0, Pengaturan::query()->where('kunci', 'like', '%kode_akses%')->count());
     }
 
     public function test_the_draft_names_no_official_and_no_contact(): void

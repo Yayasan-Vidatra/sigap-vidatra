@@ -6,8 +6,8 @@ use App\Models\Pengaturan;
 use Illuminate\Database\Seeder;
 
 /**
- * Draf awal FAQ dan Kebijakan Privasi (H-08) serta petunjuk awal kode akses WBS, disiapkan pengembang untuk disetujui
- * Yayasan (TOR, persetujuan draf Hari 13). Teks ini hanya isi awal basis data; setelah itu dikelola di Pengaturan.
+ * Draf awal FAQ dan Kebijakan Privasi (H-08), disiapkan pengembang untuk disetujui Yayasan (TOR, persetujuan draf
+ * Hari 13). Teks ini hanya isi awal basis data; setelah itu dikelola di Pengaturan.
  * Aman dijalankan ulang: teks yang sudah ada tidak ditimpa. Sejak revisi 20-11 FAQ dan Kebijakan Privasi tidak
  * menyebut WBS, karena kanal WBS hanya untuk internal. Target waktu penanganan tidak ditulis di sini karena halaman
  * /faq mengambilnya langsung dari Kategori dan SLA.
@@ -98,18 +98,8 @@ class KontenPublikSeeder extends Seeder
         ],
     ];
 
-    /**
-     * Petunjuk awal kode akses WBS (revisi 20-11). Hanya petunjuknya; kode aksesnya sendiri diatur Super Admin atau
-     * Ketua Tim WBS di Pengaturan > Kode Akses WBS dan tidak pernah ada di seeder.
-     */
-    public const PETUNJUK_KODE_AKSES = 'Petunjuk: tahun berdirinya Yayasan Vidatra';
-
     public function run(): void
     {
-        Pengaturan::query()->firstOrCreate(['kunci' => Pengaturan::WBS_PETUNJUK_KODE_AKSES], [
-            'nilai' => self::PETUNJUK_KODE_AKSES,
-        ]);
-
         Pengaturan::query()->firstOrCreate(['kunci' => Pengaturan::PUBLIK_FAQ], [
             'nilai' => json_encode(self::FAQ, JSON_UNESCAPED_UNICODE),
         ]);
