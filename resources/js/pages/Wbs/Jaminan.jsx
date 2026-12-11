@@ -1,10 +1,13 @@
-import { Head } from '@inertiajs/react';
+import { Head, useHttp } from '@inertiajs/react';
+import { useState } from 'react';
 import PenampilBerkas from '../../components/PenampilBerkas';
 import PublicLayout from '../../layouts/PublicLayout';
+import Formulir from './Formulir';
 
 /*
- * H-03 Jaminan Kerahasiaan WBS (US-06, F-01, F-03). Sejak revisi 20-11 tampil setelah kode akses benar, di dalam
- * halaman /wbs (Wbs/Akses), bukan lewat alamat sendiri. Dokumen jaminan kerahasiaan dibaca dari Pengaturan
+ * H-03 Jaminan Kerahasiaan WBS (US-06, F-01, F-03), halaman pertama /wbs. "Saya mengerti, lanjut melapor" mengambil
+ * data Formulir WBS (H-04) dan menampilkannya di halaman yang sama; formulir tidak punya alamat sendiri, sehingga
+ * memuat ulang halaman kembali ke jaminan kerahasiaan. Dokumen jaminan kerahasiaan dibaca dari Pengaturan
  * (dikelola di H-19); selama belum ada, teks bawaan di bawah ini yang tampil. Seluruh jalur /wbs tidak memakai
  * sesi, cookie, analitik, atau aset pihak ketiga.
  */
@@ -96,7 +99,39 @@ function SaluranAlternatif({ saluran }) {
     );
 }
 
-export default function Jaminan({ berkasJaminan, saluran, onLanjut, memuat = false, galat = null }) {
+export default function Jaminan({ berkasJaminan, saluran }) {
+    const buka = useHttp({});
+    const [galat, setGalat] = useState(null);
+    const [formulir, setFormulir] = useState(null);
+
+    async function lanjut() {
+        setGalat(null);
+
+        try {
+            const hasil = await buka.post('/wbs/lapor/buka', {
+                onHttpException: (jawaban) => {
+                    setGalat(
+                        jawaban.status === 429
+                            ? 'Terlalu banyak permintaan dalam waktu singkat. Silakan coba lagi dalam satu menit.'
+                            : 'Formulir belum terbuka karena gangguan. Silakan coba lagi.',
+                    );
+                },
+                onNetworkError: () => setGalat('Koneksi terputus. Silakan coba lagi.'),
+            });
+
+            if (hasil) {
+                setFormulir(hasil);
+                window.scrollTo(0, 0);
+            }
+        } catch {
+            // Galat sudah ditampilkan.
+        }
+    }
+
+    if (formulir) {
+        return <Formulir {...formulir} />;
+    }
+
     return (
         <PublicLayout lebar="sedang" wbs>
             <Head title="Jaminan Kerahasiaan WBS" />
@@ -123,11 +158,11 @@ export default function Jaminan({ berkasJaminan, saluran, onLanjut, memuat = fal
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                     <button
                         type="button"
-                        onClick={onLanjut}
-                        disabled={memuat}
+                        onClick={lanjut}
+                        disabled={buka.processing}
                         className="inline-flex min-h-11 items-center justify-center rounded-xl bg-wbs-700 px-5 py-3 text-center font-bold text-white hover:bg-wbs-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-wbs-700 disabled:opacity-60"
                     >
-                        {memuat ? 'Membuka formulir…' : 'Saya mengerti, lanjut melapor'}
+                        {buka.processing ? 'Membuka formulir…' : 'Saya mengerti, lanjut melapor'}
                     </button>
                 </div>
             </div>

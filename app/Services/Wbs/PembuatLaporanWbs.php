@@ -23,6 +23,8 @@ use App\Services\Lampiran\PenyimpananLampiran;
 use App\Services\WaktuLokal;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 
 /**
  * Membuat laporan WBS berstatus Diterima, dari Formulir WBS (H-04, UC-02) atau dari Catat Laporan Masuk (H-14,
@@ -31,6 +33,8 @@ use Illuminate\Support\Facades\Gate;
  */
 class PembuatLaporanWbs
 {
+    public const POLA_NO_HP = '/^\+?[0-9\s\-]{8,20}$/';
+
     public function __construct(
         private PemeriksaBerkas $pemeriksa,
         private PenyimpananLampiran $penyimpanan,
@@ -118,6 +122,8 @@ class PembuatLaporanWbs
             throw new AksiWbsTidakSah('Sumber laporan masuk harus surel, telepon/WhatsApp, atau surat.');
         }
 
+        self::periksaIsianLaporanMasuk($data);
+
         $diperiksa = array_map(fn (array $item): array => [
             ...$item,
             ...$this->pemeriksa->periksa($item['path'], $item['nama_asli'], JenisLaporan::Wbs),
@@ -126,7 +132,7 @@ class PembuatLaporanWbs
         $pin = self::pinSementara();
 
         $laporan = DB::transaction(function () use ($pencatat, $data, $sumber, $pin, $diperiksa): Laporan {
-            $laporan = $this->buat($data, $sumber, $pin, $pencatat);
+            $laporan = $this->buat([...$data, 'mode' => 'bernama'], $sumber, $pin, $pencatat);
 
             foreach ($diperiksa as $item) {
                 $lampiran = $laporan->lampiran()->create([
@@ -147,6 +153,43 @@ class PembuatLaporanWbs
         });
 
         return ['laporan' => $laporan, 'pin' => $pin];
+    }
+
+    /**
+     * Aturan formulir online berlaku juga untuk laporan yang dicatat (revisi 20-11): tanpa nama, surel, dan HP/WA
+     * laporan tidak dicatat sebagai WBS; "Tidak tahu" tidak bisa dipilih; "Lain-lain" wajib disertai kedudukannya.
+     *
+     * @param  array<string, mixed>  $data
+     *
+     * @throws AksiWbsTidakSah
+     */
+    private static function periksaIsianLaporanMasuk(array $data): void
+    {
+        $validator = Validator::make($data, [
+            'nama' => ['required', 'string', 'max:150'],
+            'email' => ['required', 'email', 'max:150'],
+            'no_hp' => ['required', 'string', 'regex:'.self::POLA_NO_HP],
+            'media_sosial' => ['nullable', 'string', 'max:150'],
+            'kedudukan_terlapor' => ['required', Rule::in(array_column(KedudukanTerlapor::pilihanFormulir(), 'value'))],
+            'kedudukan_lain' => ['exclude_unless:kedudukan_terlapor,'.KedudukanTerlapor::LainLain->value, 'required', 'string', 'max:100'],
+        ], [
+            'required' => ':attribute wajib diisi.',
+            'email' => 'Format surel tidak valid.',
+            'regex' => 'Format :attribute tidak valid.',
+            'max' => ':attribute paling banyak :max karakter.',
+            'in' => ':attribute yang dipilih tidak tersedia.',
+        ], [
+            'nama' => 'Nama pelapor',
+            'email' => 'Surel pelapor',
+            'no_hp' => 'Nomor HP/WhatsApp pelapor',
+            'media_sosial' => 'Akun media sosial pelapor',
+            'kedudukan_terlapor' => 'Kedudukan terlapor',
+            'kedudukan_lain' => 'Kedudukan terlapor (Lain-lain)',
+        ]);
+
+        if ($validator->fails()) {
+            throw new AksiWbsTidakSah($validator->errors()->first());
+        }
     }
 
     public static function pinSementara(): string

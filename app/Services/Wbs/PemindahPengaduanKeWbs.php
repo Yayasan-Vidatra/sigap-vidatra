@@ -29,7 +29,7 @@ use Throwable;
  *   WBS dan disimpan terenkripsi seperti WBS biasa; pengaduan asal berstatus Dipindah ke WBS dan isinya dikosongkan,
  *   sehingga Admin dan PIC tidak dapat membacanya lagi dari mana pun.
  * - Pelapor tidak otomatis mendapat akses WBS: PIN acak awal tidak disimpan di mana pun. Penelaah menurut matriks
- *   membuat kode akses lewat buatAksesPelapor() dan menyampaikannya melalui saluran asal (seperti UC-18 langkah 3).
+ *   membuat PIN sementara lewat buatAksesPelapor() dan menyampaikannya melalui saluran asal (seperti UC-18 langkah 3).
  */
 class PemindahPengaduanKeWbs
 {
@@ -177,7 +177,7 @@ class PemindahPengaduanKeWbs
         Gate::forUser($oleh)->authorize('telaahLaporanWbs', $wbs);
 
         if (! self::bisaBuatAksesPelapor($wbs)) {
-            throw new AksiWbsTidakSah('Kode akses pelapor hanya dibuat untuk laporan yang dipindah dari kanal Pengaduan.');
+            throw new AksiWbsTidakSah('PIN sementara pelapor hanya dibuat untuk laporan yang dipindah dari kanal Pengaduan.');
         }
 
         $pin = PembuatLaporanWbs::pinSementara();
