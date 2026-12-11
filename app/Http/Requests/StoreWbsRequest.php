@@ -51,7 +51,7 @@ class StoreWbsRequest extends FormRequest
             'email' => ['required', 'email', 'max:150'],
             'no_hp' => ['required', 'regex:'.PembuatLaporanWbs::POLA_NO_HP],
             'media_sosial' => ['nullable', 'string', 'max:150'],
-            'kategori_id' => ['required', 'integer', Rule::exists('kategori', 'id')->where('jenis', JenisLaporan::Wbs->value)],
+            'kategori_id' => ['required', 'integer', Rule::exists('kategori', 'id')->where('jenis', JenisLaporan::Wbs->value)->where('aktif', true)],
             'unit_id' => ['required', 'integer', Rule::exists('units', 'id')->where('aktif', true)],
             'terlapor' => ['required', 'array', 'min:1', 'max:'.config('sigap.wbs.maks_terlapor')],
             'terlapor.*' => ['array:nama,jabatan'],

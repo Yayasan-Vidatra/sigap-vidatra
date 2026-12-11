@@ -40,7 +40,7 @@ class StorePengaduanRequest extends FormRequest
 
         return [
             'unit_id' => ['required', 'integer', Rule::exists('units', 'id')->where('aktif', true)->where('khusus_wbs', false)],
-            'kategori_id' => ['required', 'integer', Rule::exists('kategori', 'id')->where('jenis', JenisLaporan::Pengaduan->value)],
+            'kategori_id' => ['required', 'integer', Rule::exists('kategori', 'id')->where('jenis', JenisLaporan::Pengaduan->value)->where('aktif', true)],
             'jenis_pelapor' => ['required', Rule::enum(JenisPelapor::class)],
             'nama' => ['required', 'string', 'max:150'],
             'email' => ["exclude_if:jenis_pelapor,{$siswa}", 'nullable', 'required_without:no_hp', 'email', 'max:150'],

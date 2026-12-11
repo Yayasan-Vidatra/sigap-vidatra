@@ -23,6 +23,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Random\Randomizer;
@@ -36,7 +37,7 @@ use Random\Randomizer;
     'waktu_kejadian', 'lokasi', 'jabatan_pihak_dikeluhkan', 'saksi', 'kedudukan_terlapor', 'status',
     'prioritas', 'batas_waktu', 'penilaian', 'kesimpulan', 'dialihkan_ke', 'perpanjangan_disetujui_oleh',
     'pin_hash', 'investigator_user_id', 'rekomendasi', 'perpanjangan_diajukan_pada', 'hasil_ditindaklanjuti_pada',
-    'hasil_ditindaklanjuti_oleh',
+    'hasil_ditindaklanjuti_oleh', 'tenggat_hari_kerja', 'status_sebelum_jeda', 'jeda_sejak',
 ])]
 #[Hidden(['pin_hash'])]
 class Laporan extends Model
@@ -54,14 +55,14 @@ class Laporan extends Model
      *
      * @var list<string>
      */
-    public const KOLOM_KHUSUS_PENGADUAN = ['jenis_pelapor', 'jabatan_pihak_dikeluhkan', 'penilaian'];
+    public const KOLOM_KHUSUS_PENGADUAN = ['jenis_pelapor', 'jabatan_pihak_dikeluhkan', 'penilaian', 'status_sebelum_jeda', 'jeda_sejak'];
 
     /**
      * @var list<string>
      */
     public const KOLOM_KHUSUS_WBS = [
         'kesimpulan', 'investigator_user_id', 'rekomendasi', 'perpanjangan_diajukan_pada', 'hasil_ditindaklanjuti_pada',
-        'hasil_ditindaklanjuti_oleh',
+        'hasil_ditindaklanjuti_oleh', 'tenggat_hari_kerja',
     ];
 
     protected static function booted(): void
@@ -129,6 +130,9 @@ class Laporan extends Model
             'status' => StatusLaporan::class,
             'prioritas' => Prioritas::class,
             'batas_waktu' => 'datetime',
+            'tenggat_hari_kerja' => 'array',
+            'status_sebelum_jeda' => StatusLaporan::class,
+            'jeda_sejak' => 'datetime',
             'penilaian' => 'integer',
             'kesimpulan' => KesimpulanWbs::class,
             'dialihkan_ke' => TujuanPengalihan::class,
@@ -402,6 +406,16 @@ class Laporan extends Model
     public function riwayatStatus(): HasMany
     {
         return $this->hasMany(RiwayatStatus::class);
+    }
+
+    /**
+     * Label pengaduan (hanya pengaduan; dikelola Admin Pengaduan).
+     *
+     * @return BelongsToMany<Label, $this>
+     */
+    public function label(): BelongsToMany
+    {
+        return $this->belongsToMany(Label::class, 'label_laporan')->orderBy('nama');
     }
 
     /**

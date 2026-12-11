@@ -10,8 +10,9 @@ use Illuminate\Database\Seeder;
  * Kategori contoh dari contoh isi di Rancangan r1 Bagian 2. Kategori final menunggu Yayasan
  * (PRD Bagian 8, pertanyaan terbuka). Aman dijalankan ulang; SLA yang sudah diubah tidak ditimpa.
  *
- * Kategori pengaduan: tanggapan awal 2 dan selesai 14 hari kerja (Bagian 2), bisa diubah di Pengaturan.
- * Kategori WBS tanpa SLA, karena tenggatnya per tahap di config/sigap.php.
+ * Kategori pengaduan: tanggapan awal 2 dan selesai 14 hari kerja (Bagian 2), bisa diubah di Pengaturan > Kategori.
+ * Kategori WBS tanpa SLA, karena tenggatnya per tahap (Pengaturan > Tenggat WBS). "Lainnya" ada di kedua kanal dan
+ * selalu tampil terakhir (Kategori::urutTampil()), revisi 20-11.
  */
 class KategoriSeeder extends Seeder
 {
@@ -25,6 +26,7 @@ class KategoriSeeder extends Seeder
             'Kebersihan',
             'Jadwal kegiatan',
             'Komunikasi guru dan orang tua',
+            Kategori::LAINNYA,
         ],
         'wbs' => [
             'Kecurangan atau penyalahgunaan dana dan aset (termasuk BOS)',
@@ -33,6 +35,7 @@ class KategoriSeeder extends Seeder
             'Benturan kepentingan pengadaan',
             'Manipulasi data atau laporan',
             'Tindakan balasan terhadap pelapor',
+            Kategori::LAINNYA,
         ],
     ];
 
@@ -47,10 +50,10 @@ class KategoriSeeder extends Seeder
     public function run(): void
     {
         foreach (self::KATEGORI as $jenis => $daftarNama) {
-            foreach ($daftarNama as $nama) {
+            foreach ($daftarNama as $urutan => $nama) {
                 Kategori::firstOrCreate(
                     ['jenis' => JenisLaporan::from($jenis), 'nama' => $nama],
-                    self::SLA[$jenis],
+                    [...self::SLA[$jenis], 'urutan' => $urutan + 1],
                 );
             }
         }

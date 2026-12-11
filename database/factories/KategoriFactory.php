@@ -21,6 +21,7 @@ class KategoriFactory extends Factory
             'nama' => ucfirst(fake()->unique()->words(3, true)),
             'sla_tanggapan_hari' => 2,
             'sla_hari' => 14,
+            'aktif' => true,
         ];
     }
 

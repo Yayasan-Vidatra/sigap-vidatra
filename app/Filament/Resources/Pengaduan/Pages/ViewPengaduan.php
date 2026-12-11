@@ -13,12 +13,16 @@ use App\Filament\Concerns\MencatatPembukaanLaporan;
 use App\Filament\Concerns\MengalihkanLaporan;
 use App\Filament\Resources\Pengaduan\PengaduanResource;
 use App\Filament\Resources\Pengaduan\Schemas\PengaduanInfolist;
+use App\Filament\Support\PemilihTemplat;
 use App\Models\Kategori;
+use App\Models\Label;
 use App\Models\Laporan;
 use App\Models\LogAudit;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\Pengaduan\PenangananPengaduan;
+use App\Services\Pengaduan\PengelolaLabel;
+use App\Services\Pengaduan\PenggabungPengaduan;
 use App\Services\Pengaduan\PesanLaporan;
 use App\Services\Wbs\PemindahPengaduanKeWbs;
 use Closure;
@@ -61,6 +65,8 @@ class ViewPengaduan extends ViewRecord
             $this->aksiTolak(),
             $this->aksiTutupLewatTelepon(),
             $this->aksiKirimPesan(),
+            $this->aksiAturLabel(),
+            $this->aksiGabung(),
             $this->aksiLihatIdentitas(),
             $this->aksiAlihkan(fn (Closure $aksi, string $pesan) => $this->jalankan($aksi, $pesan)),
             $this->aksiPindahKeWbs(),
@@ -90,7 +96,7 @@ class ViewPengaduan extends ViewRecord
             ->schema([
                 Select::make('kategori_id')
                     ->label('Jenis pelanggaran')
-                    ->options(fn (): array => Kategori::query()->where('jenis', JenisLaporan::Wbs->value)->orderBy('id')->pluck('nama', 'id')->all())
+                    ->options(fn (): array => Kategori::query()->dipilih(JenisLaporan::Wbs)->pluck('nama', 'id')->all())
                     ->required(),
                 Repeater::make('terlapor')
                     ->label('Pihak terlapor')
@@ -133,9 +139,11 @@ class ViewPengaduan extends ViewRecord
             ->schema([
                 Select::make('kategori_id')
                     ->label('Kategori')
-                    ->options(fn (): array => Kategori::query()
+                    // Kategori aktif, ditambah kategori pengaduan ini bila sudah dinonaktifkan.
+                    ->options(fn (Laporan $record): array => Kategori::query()
                         ->where('jenis', JenisLaporan::Pengaduan->value)
-                        ->orderBy('nama')
+                        ->where(fn ($query) => $query->where('aktif', true)->orWhereKey($record->kategori_id))
+                        ->urutTampil()
                         ->pluck('nama', 'id')
                         ->all())
                     ->required(),
@@ -161,6 +169,7 @@ class ViewPengaduan extends ViewRecord
             ->modalDescription('Pelapor membaca pesan di halaman Lacak Laporan. Jangan memuat identitas pihak lain.')
             ->modalSubmitActionLabel('Kirim')
             ->schema([
+                PemilihTemplat::untuk(JenisLaporan::Pengaduan),
                 Textarea::make('isi')
                     ->label('Pesan')
                     ->required()
@@ -173,12 +182,119 @@ class ViewPengaduan extends ViewRecord
                     ->rows(4),
                 Toggle::make('internal')
                     ->label('Catatan internal (tidak terlihat pelapor)')
-                    ->default(false),
+                    ->default(false)
+                    ->live(),
+                Toggle::make('tunggu_jawaban')
+                    ->label('Tunggu jawaban pelapor (status Menunggu info pelapor, hitungan SLA berhenti)')
+                    ->helperText('Saat pelapor membalas, status kembali dan batas waktu digeser sebanyak hari kerja yang terjeda.')
+                    ->default(false)
+                    ->visible(fn (Get $get, Laporan $record): bool => ! $get('internal') && PesanLaporan::bisaDijeda($record)),
             ])
             ->action(fn (array $data, PesanLaporan $pesan) => $this->jalankan(
-                fn (User $oleh) => $pesan->kirimDariPetugas($this->record, $oleh, (string) $data['isi'], (bool) ($data['internal'] ?? false)),
-                ($data['internal'] ?? false) ? 'Catatan internal tersimpan.' : 'Pesan terkirim ke pelapor.',
+                fn (User $oleh) => $pesan->kirimDariPetugas(
+                    $this->record,
+                    $oleh,
+                    (string) $data['isi'],
+                    (bool) ($data['internal'] ?? false),
+                    (bool) ($data['tunggu_jawaban'] ?? false),
+                ),
+                match (true) {
+                    (bool) ($data['internal'] ?? false) => 'Catatan internal tersimpan.',
+                    (bool) ($data['tunggu_jawaban'] ?? false) => 'Pesan terkirim. Pengaduan menunggu info pelapor.',
+                    default => 'Pesan terkirim ke pelapor.',
+                },
             ));
+    }
+
+    /**
+     * Label pengaduan (F-07). Hak akses diperiksa ulang di PengelolaLabel (LaporanPolicy::aturLabelPengaduan).
+     */
+    private function aksiAturLabel(): Action
+    {
+        return Action::make('aturLabel')
+            ->label('Label')
+            ->icon(Heroicon::OutlinedBookmark)
+            ->color('gray')
+            ->authorize('aturLabelPengaduan')
+            ->visible(fn (Laporan $record): bool => $record->status !== StatusLaporan::DipindahKeWbs)
+            ->modalHeading('Atur label pengaduan')
+            ->modalDescription('Label dipakai untuk memfilter Kotak Masuk dan Pengaduan Unit. Daftar label dikelola di Pengaturan > Label Pengaduan.')
+            ->modalSubmitActionLabel('Simpan label')
+            ->fillForm(fn (Laporan $record): array => ['label' => $record->label()->pluck('label.id')->all()])
+            ->schema([
+                Select::make('label')
+                    ->label('Label')
+                    ->multiple()
+                    ->options(fn (): array => Label::query()->orderBy('nama')->pluck('nama', 'id')->all()),
+            ])
+            ->action(fn (array $data, PengelolaLabel $pengelola) => $this->jalankan(
+                function (User $oleh) use ($data, $pengelola): Laporan {
+                    $pengelola->atur($oleh, $this->record, array_values($data['label'] ?? []));
+
+                    return $this->record;
+                },
+                'Label tersimpan.',
+            ));
+    }
+
+    /**
+     * Gabung pengaduan ganda (F-07): pengaduan ini menjadi utama; duplikat yang dipilih ditutup dan pelapornya diberi
+     * pesan otomatis. Dijalankan PenggabungPengaduan, yang menolak WBS dan memeriksa ulang hak akses dan status.
+     */
+    private function aksiGabung(): Action
+    {
+        return Action::make('gabung')
+            ->label('Gabung pengaduan ganda')
+            ->icon(Heroicon::OutlinedSquare2Stack)
+            ->color('gray')
+            ->authorize('kelolaPengaduan')
+            ->visible(fn (Laporan $record): bool => ! in_array($record->status, PenggabungPengaduan::STATUS_AKHIR, true))
+            ->modalHeading('Gabung pengaduan ganda ke pengaduan ini')
+            ->modalDescription('Pengaduan yang dipilih ditutup dengan catatan "Digabung ke '.$this->record->kode_lacak.'" dan '
+                .'pelapornya menerima pesan otomatis. Riwayat dan lampirannya tetap tersimpan. Hanya pengaduan yang belum '
+                .'didisposisikan yang bisa digabung.')
+            ->modalSubmitActionLabel('Gabungkan')
+            ->schema([
+                Select::make('duplikat')
+                    ->label('Pengaduan ganda')
+                    ->multiple()
+                    ->required()
+                    ->searchable()
+                    ->options(fn (): array => $this->pilihanDuplikat()),
+            ])
+            ->action(fn (array $data, PenggabungPengaduan $penggabung) => $this->jalankan(
+                function (User $oleh) use ($data, $penggabung): Laporan {
+                    $penggabung->gabung($oleh, $this->record, Laporan::query()->whereKey($data['duplikat'] ?? [])->get());
+
+                    return $this->record;
+                },
+                'Pengaduan ganda sudah digabung.',
+            ));
+    }
+
+    /**
+     * Pengaduan lain di Kotak Masuk pengguna ini yang masih bisa ditolak (belum didisposisikan).
+     *
+     * @return array<int, string>
+     */
+    private function pilihanDuplikat(): array
+    {
+        $user = Filament::auth()->user();
+
+        if (! $user instanceof User) {
+            return [];
+        }
+
+        return Laporan::query()
+            ->kotakMasukPengaduan($user)
+            ->whereKeyNot($this->record->getKey())
+            ->whereIn('status', array_map(fn (StatusLaporan $status): string => $status->value, PenangananPengaduan::STATUS_ASAL['tolak']))
+            ->whereDoesntHave('disposisi')
+            ->latest('dibuat_pada')
+            ->limit(200)
+            ->get(['id', 'jenis', 'kode_lacak', 'judul'])
+            ->mapWithKeys(fn (Laporan $laporan): array => [$laporan->id => "{$laporan->kode_lacak} – ".str($laporan->judul)->limit(60)])
+            ->all();
     }
 
     /**
@@ -253,7 +369,7 @@ class ViewPengaduan extends ViewRecord
             ->authorize('kelolaPengaduan')
             ->visible(fn (Laporan $record): bool => PenangananPengaduan::bisa('disposisi', $record))
             ->modalHeading('Disposisi ke unit')
-            ->modalDescription('Batas waktu dihitung otomatis dari SLA kategori dalam hari kerja (Senin–Jumat).')
+            ->modalDescription('Batas waktu sudah dihitung dari SLA kategori (hari kerja Senin–Jumat) sejak pengaduan diterima.')
             ->modalSubmitActionLabel('Disposisikan')
             ->fillForm(fn (Laporan $record): array => [
                 'unit_id' => $record->unit_id,

@@ -15,6 +15,7 @@ class StatusLaporanTest extends TestCase
             StatusLaporan::Terverifikasi,
             StatusLaporan::Diproses,
             StatusLaporan::MenungguKonfirmasi,
+            StatusLaporan::MenungguInfoPelapor,
             StatusLaporan::Selesai,
             StatusLaporan::Ditolak,
             StatusLaporan::DipindahKeWbs,

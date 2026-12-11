@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\LaporanWbs\Pages;
 
 use App\Enums\AksiAudit;
+use App\Enums\JenisLaporan;
 use App\Enums\KedudukanTerlapor;
 use App\Enums\KesimpulanWbs;
 use App\Exceptions\AksiPengaduanTidakSah;
@@ -10,6 +11,7 @@ use App\Filament\Concerns\MencatatPembukaanLaporan;
 use App\Filament\Concerns\MengalihkanLaporan;
 use App\Filament\Resources\LaporanWbs\LaporanWbsResource;
 use App\Filament\Resources\LaporanWbs\Schemas\LaporanWbsInfolist;
+use App\Filament\Support\PemilihTemplat;
 use App\Models\Laporan;
 use App\Models\LogAudit;
 use App\Models\User;
@@ -260,6 +262,7 @@ class ViewLaporanWbs extends ViewRecord
             ->modalDescription('Pelapor membaca pesan di halaman Lacak dengan pengirim "Tim WBS". Catatan internal tidak pernah terlihat pelapor.')
             ->modalSubmitActionLabel('Simpan')
             ->schema([
+                PemilihTemplat::untuk(JenisLaporan::Wbs),
                 Textarea::make('isi')->label('Isi')->required()->rule($this->tidakKosong('Isi pesan'))->maxLength(PesanLaporan::MAKS_ISI)->rows(4),
                 Toggle::make('internal')->label('Catatan internal (tidak terlihat pelapor)')->default(true),
             ])

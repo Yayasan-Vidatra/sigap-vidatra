@@ -28,6 +28,10 @@ class PengelolaKontenPublik
         Pengaturan::WBS_SALURAN_SUREL,
         Pengaturan::WBS_SALURAN_TELEPON,
         Pengaturan::WBS_SALURAN_SURAT,
+        Pengaturan::BANTUAN_NAMA,
+        Pengaturan::BANTUAN_WA,
+        Pengaturan::BANTUAN_SUREL,
+        Pengaturan::BANTUAN_JAM,
     ];
 
     /** Kunci daftar (JSON) beserta kolom setiap butirnya. */

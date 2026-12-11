@@ -167,7 +167,7 @@ class PenangananWbs
                 AksiAudit::MenunjukInvestigator,
                 function (Laporan $terkunci) use ($investigator, $rencana): string {
                     $terkunci->investigator_user_id = $investigator->getKey();
-                    $terkunci->batas_waktu = TahapWbs::Investigasi->batasDari(now());
+                    $terkunci->batas_waktu = TahapWbs::Investigasi->batasDari(now(), $terkunci);
 
                     return "Layak investigasi. Investigator: {$investigator->name}. {$rencana}";
                 },
@@ -249,7 +249,7 @@ class PenangananWbs
             function (Laporan $terkunci) use ($penerima): string {
                 $terkunci->perpanjangan_disetujui_oleh = $penerima->getKey();
                 $terkunci->perpanjangan_diajukan_pada = null;
-                $terkunci->batas_waktu = TahapWbs::Perpanjangan->batasDari($terkunci->batas_waktu ?? now());
+                $terkunci->batas_waktu = TahapWbs::Perpanjangan->batasDari($terkunci->batas_waktu ?? now(), $terkunci);
 
                 return "Perpanjangan disetujui {$penerima->name}.";
             },

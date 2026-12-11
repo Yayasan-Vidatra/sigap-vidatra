@@ -9,7 +9,9 @@ use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Database\Factories\KategoriFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Attributes\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -19,9 +21,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  *
  * SLA dalam hari kerja Senin–Jumat menurut tanggal WITA dan hanya ada pada kategori pengaduan; tenggat WBS mengikuti
  * tahap (App\Enums\TahapWbs). Libur nasional belum dihitung (lihat prd/log-deviasi.md).
+ *
+ * Sejak revisi 20-11 kategori dikelola Super Admin di Pengaturan > Kategori: kategori nonaktif tidak tampil di formulir
+ * (scope dipilih()) tetapi tetap terbaca di laporan lama dan filter. "Lainnya" selalu tampil terakhir (scope urutTampil()).
  */
 #[Table('kategori')]
-#[Fillable(['jenis', 'nama', 'sla_tanggapan_hari', 'sla_hari'])]
+#[Fillable(['jenis', 'nama', 'sla_tanggapan_hari', 'sla_hari', 'aktif', 'urutan'])]
 class Kategori extends Model
 {
     /** @use HasFactory<KategoriFactory> */
@@ -30,6 +35,8 @@ class Kategori extends Model
     public const CREATED_AT = 'dibuat_pada';
 
     public const UPDATED_AT = 'diperbarui_pada';
+
+    public const LAINNYA = 'Lainnya';
 
     protected static function booted(): void
     {
@@ -54,7 +61,31 @@ class Kategori extends Model
             'jenis' => JenisLaporan::class,
             'sla_tanggapan_hari' => 'integer',
             'sla_hari' => 'integer',
+            'aktif' => 'boolean',
+            'urutan' => 'integer',
         ];
+    }
+
+    /**
+     * Urutan tampil: menurut kolom urutan, dengan "Lainnya" selalu terakhir.
+     *
+     * @param  Builder<Kategori>  $query
+     */
+    #[Scope]
+    protected function urutTampil(Builder $query): void
+    {
+        $query->orderByRaw('case when nama = ? then 1 else 0 end', [self::LAINNYA])->orderBy('urutan')->orderBy('id');
+    }
+
+    /**
+     * Kategori aktif suatu kanal dalam urutan tampil, untuk pilihan di formulir.
+     *
+     * @param  Builder<Kategori>  $query
+     */
+    #[Scope]
+    protected function dipilih(Builder $query, JenisLaporan $jenis): void
+    {
+        $query->where('jenis', $jenis->value)->where('aktif', true)->urutTampil();
     }
 
     /**
@@ -99,8 +130,7 @@ class Kategori extends Model
     public static function targetPengaduan(): array
     {
         return self::query()
-            ->where('jenis', JenisLaporan::Pengaduan->value)
-            ->orderBy('nama')
+            ->dipilih(JenisLaporan::Pengaduan)
             ->get(['nama', 'sla_tanggapan_hari', 'sla_hari'])
             ->map(fn (Kategori $kategori): array => [
                 'kategori' => $kategori->nama,

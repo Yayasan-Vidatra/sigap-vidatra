@@ -1,6 +1,7 @@
 import { Head, Link, useHttp } from '@inertiajs/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Altcha from '../../components/Altcha';
+import KontakBantuan from '../../components/KontakBantuan';
 import TautanDrive from '../../components/TautanDrive';
 import UnggahLampiran from '../../components/UnggahLampiran';
 import PublicLayout, { Bagian, JudulHalaman, Kolom, Tombol, gayaIsian } from '../../layouts/PublicLayout';
@@ -260,7 +261,7 @@ function BuktiLaporWbs({ kodeLacak, tokenPdf, masaUnduhPdfMenit, lampiran, jumla
     );
 }
 
-function Samping({ targetTelaah, kontakDarurat, jumlahUnit, kontakDaruratCadangan }) {
+function Samping({ targetTelaah, kontakDarurat, jumlahUnit, kontakDaruratCadangan, kontakBantuan }) {
     return (
         <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-4">
             <div className="flex flex-col gap-2.5 rounded-[18px] bg-wbs-700 p-5 text-white sm:p-6">
@@ -283,6 +284,7 @@ function Samping({ targetTelaah, kontakDarurat, jumlahUnit, kontakDaruratCadanga
                 <h2 className="text-[17px] font-extrabold">Menyangkut keselamatan siswa?</h2>
                 <KontakDarurat kontakDarurat={kontakDarurat} jumlahUnit={jumlahUnit} kontakDaruratCadangan={kontakDaruratCadangan} />
             </div>
+            <KontakBantuan kontak={kontakBantuan} />
         </aside>
     );
 }
@@ -626,7 +628,7 @@ export default function Formulir(props) {
                     </div>
                 </form>
 
-                <Samping targetTelaah={targetTelaah} {...darurat} />
+                <Samping targetTelaah={targetTelaah} kontakBantuan={props.kontakBantuan ?? null} {...darurat} />
             </div>
         </PublicLayout>
     );

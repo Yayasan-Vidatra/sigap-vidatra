@@ -43,7 +43,12 @@ class TahapanLaporan
             ];
 
         $waktu = self::waktuTerakhir($laporan);
-        $status = $laporan->status === StatusLaporan::DiinvestigasiDiperpanjang ? StatusLaporan::Diinvestigasi : $laporan->status;
+        $status = match ($laporan->status) {
+            StatusLaporan::DiinvestigasiDiperpanjang => StatusLaporan::Diinvestigasi,
+            // Menunggu jawaban pelapor tampil sebagai tahap berjalan di posisi status sebelum jeda.
+            StatusLaporan::MenungguInfoPelapor => $laporan->status_sebelum_jeda ?? StatusLaporan::Diterima,
+            default => $laporan->status,
+        };
         $posisi = array_search($status->value, array_keys($alur), true);
 
         if ($posisi === false) {
@@ -65,7 +70,9 @@ class TahapanLaporan
             };
 
             $tahapan[] = [
-                'label' => $alur[$nilai],
+                'label' => $keadaan === self::BERJALAN && $laporan->status === StatusLaporan::MenungguInfoPelapor
+                    ? StatusLaporan::MenungguInfoPelapor->labelUntukPelapor()
+                    : $alur[$nilai],
                 'waktu' => $keadaan === self::MENUNGGU ? null : ($waktu[$nilai] ?? null),
                 'keadaan' => $keadaan,
             ];

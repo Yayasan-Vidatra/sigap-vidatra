@@ -23,7 +23,7 @@ use Illuminate\Support\Facades\Gate;
  * - tolak dengan alasan wajib (UC-11): Diterima atau Terverifikasi → Ditolak, selama belum ada disposisi;
  *   alasannya boleh dibaca pelapor (riwayat_status.tampil_ke_pelapor);
  * - disposisi ke unit, PIC, prioritas, dan instruksi (UC-09): Terverifikasi → Diproses, dengan batas
- *   waktu dari SLA kategori dalam hari kerja. Bila unit berganti, unit lama dan baru dicatat di
+ *   waktu yang sudah dihitung dari SLA kategori saat pengaduan diterima. Bila unit berganti, unit lama dan baru dicatat di
  *   riwayat_status (hanya untuk petugas) dan log audit.
  *
  * - tutup karena pelapor mengonfirmasi lewat telepon: Menunggu Konfirmasi → Selesai, dengan catatan wajib
@@ -84,8 +84,17 @@ class PenangananPengaduan
             throw AksiPengaduanTidakSah::kategoriBukanPengaduan();
         }
 
+        if ($kategori->aktif === false && $kategori->getKey() !== $laporan->kategori_id) {
+            throw new AksiPengaduanTidakSah('Kategori itu sudah dinonaktifkan. Pilih kategori lain.');
+        }
+
         return $this->ubahStatus($laporan, $oleh, 'verifikasi', StatusLaporan::Terverifikasi,
             AksiAudit::MemverifikasiPengaduan, function (Laporan $terkunci) use ($kategori): ?string {
+                // Batas waktu dihitung saat pengaduan diterima; hanya dihitung ulang bila Admin mengganti kategorinya.
+                if ($terkunci->kategori_id !== $kategori->getKey() || $terkunci->batas_waktu === null) {
+                    $terkunci->batas_waktu = $kategori->batasSelesai($terkunci->dibuat_pada);
+                }
+
                 $terkunci->kategori()->associate($kategori);
 
                 return null;
@@ -152,7 +161,8 @@ class PenangananPengaduan
 
                 $terkunci->unit()->associate($unit);
                 $terkunci->prioritas = $prioritas;
-                $terkunci->batas_waktu = $kategori->batasSelesai($terkunci->dibuat_pada);
+                // Batas waktu sudah tersimpan sejak diterima (SLA saat itu); pengaduan lama tanpa batas dihitung sekarang.
+                $terkunci->batas_waktu ??= $kategori->batasSelesai($terkunci->dibuat_pada);
 
                 $disposisi = $terkunci->disposisi()->create([
                     'unit_id' => $unit->getKey(),

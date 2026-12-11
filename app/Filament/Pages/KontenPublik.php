@@ -26,7 +26,7 @@ use UnitEnum;
 
 /**
  * H-19 Pengaturan > Konten Publik (US-25, H-03, H-08): berkas jaminan kerahasiaan untuk file viewer /wbs, saluran
- * alternatif WBS, FAQ, dan Kebijakan Privasi. Hanya Super Admin; penyimpanan lewat PengelolaKontenPublik sehingga
+ * alternatif WBS, kontak bantuan formulir, FAQ, dan Kebijakan Privasi. Hanya Super Admin; penyimpanan lewat PengelolaKontenPublik sehingga
  * tercatat di log audit. Berkas disimpan di disk privat dengan nama acak.
  *
  * @property-read Schema $form
@@ -86,6 +86,16 @@ class KontenPublik extends Page
                         TextInput::make('saluran_surel')->label('Surel khusus WBS')->email()->maxLength(255),
                         TextInput::make('saluran_telepon')->label('Telepon/WhatsApp khusus WBS')->maxLength(50),
                         Textarea::make('saluran_surat')->label('Alamat surat')->rows(2)->maxLength(500)->columnSpanFull(),
+                    ]),
+                Section::make('Kontak bantuan formulir')
+                    ->description('Tampil di Formulir Pengaduan dan halaman WBS dengan judul "Kesulitan mengisi formulir?". '
+                        .'Kosongkan WhatsApp dan surel bila belum tersedia; bagian ini lalu tidak ditampilkan.')
+                    ->columns(2)
+                    ->schema([
+                        TextInput::make('bantuan_nama')->label('Nama petugas atau layanan')->maxLength(100),
+                        TextInput::make('bantuan_wa')->label('Nomor WhatsApp')->tel()->regex('/^\+?[0-9\s\-]{8,20}$/')->maxLength(20),
+                        TextInput::make('bantuan_surel')->label('Surel')->email()->maxLength(150),
+                        TextInput::make('bantuan_jam')->label('Jam layanan')->placeholder('Senin–Jumat, 08.00–15.00 WITA')->maxLength(100),
                     ]),
                 Section::make('Tanya Jawab (/faq)')
                     ->description('Target waktu penanganan ditampilkan otomatis dari Kategori dan SLA, tidak perlu ditulis di sini.')
@@ -163,6 +173,10 @@ class KontenPublik extends Page
             Pengaturan::WBS_SALURAN_SUREL => $data['saluran_surel'] ?? null,
             Pengaturan::WBS_SALURAN_TELEPON => $data['saluran_telepon'] ?? null,
             Pengaturan::WBS_SALURAN_SURAT => $data['saluran_surat'] ?? null,
+            Pengaturan::BANTUAN_NAMA => $data['bantuan_nama'] ?? null,
+            Pengaturan::BANTUAN_WA => $data['bantuan_wa'] ?? null,
+            Pengaturan::BANTUAN_SUREL => $data['bantuan_surel'] ?? null,
+            Pengaturan::BANTUAN_JAM => $data['bantuan_jam'] ?? null,
             Pengaturan::PUBLIK_FAQ => $data['faq'] ?? [],
             Pengaturan::PUBLIK_PRIVASI => $data['privasi'] ?? [],
         ]);
@@ -179,6 +193,10 @@ class KontenPublik extends Page
             'saluran_surel' => $isian[Pengaturan::WBS_SALURAN_SUREL],
             'saluran_telepon' => $isian[Pengaturan::WBS_SALURAN_TELEPON],
             'saluran_surat' => $isian[Pengaturan::WBS_SALURAN_SURAT],
+            'bantuan_nama' => $isian[Pengaturan::BANTUAN_NAMA],
+            'bantuan_wa' => $isian[Pengaturan::BANTUAN_WA],
+            'bantuan_surel' => $isian[Pengaturan::BANTUAN_SUREL],
+            'bantuan_jam' => $isian[Pengaturan::BANTUAN_JAM],
             'faq' => $isian[Pengaturan::PUBLIK_FAQ],
             'privasi' => $isian[Pengaturan::PUBLIK_PRIVASI],
         ];
