@@ -111,7 +111,7 @@ function Masuk({ onMasuk }) {
     );
 }
 
-function KirimPesan({ token, tokenUnggahWbs, aturanLampiran, maksTautan, onTerkirim, onBerakhir }) {
+function KirimPesan({ token, tokenUnggahWbs, aturanLampiran, maksTautan, berbagiDrive, onTerkirim, onBerakhir }) {
     const form = useHttp({ isi: '', lampiran: [], tautan: [], setuju_tautan: false });
     const [sedangMengunggah, setSedangMengunggah] = useState(false);
     const [kunci, setKunci] = useState(0);
@@ -173,6 +173,7 @@ function KirimPesan({ token, tokenUnggahWbs, aturanLampiran, maksTautan, onTerki
                 tautan={form.data.tautan}
                 setuju={form.data.setuju_tautan}
                 maks={maksTautan}
+                berbagi={berbagiDrive}
                 galat={form.errors}
                 onChange={(tautan, setuju) => form.setData((isian) => ({ ...isian, tautan, setuju_tautan: setuju }))}
             />
@@ -233,6 +234,7 @@ function Detail({ laporan, onPerbarui, onKeluar }) {
                                 tokenUnggahWbs={laporan.tokenUnggahWbs}
                                 aturanLampiran={laporan.aturanLampiran}
                                 maksTautan={laporan.maksTautan}
+                                berbagiDrive={laporan.berbagiDrive}
                                 onTerkirim={onPerbarui}
                                 onBerakhir={() => onKeluar('Halaman Lacak ditutup karena tidak aktif. Masukkan kode lacak dan PIN lagi.')}
                             />

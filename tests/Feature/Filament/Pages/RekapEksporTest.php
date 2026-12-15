@@ -118,24 +118,28 @@ class RekapEksporTest extends TestCase
             ->assertDontSee('Sari Pelapor');
     }
 
-    public function test_average_days_use_a_decimal_comma_on_screen_and_in_the_pdf(): void
+    public function test_average_days_use_working_days_and_a_decimal_comma_on_screen_and_in_the_pdf(): void
     {
         $kategori = Kategori::factory()->create(['nama' => 'Kebersihan']);
-        $cepat = Laporan::factory()->berstatus(StatusLaporan::Selesai)->for($this->sd)->for($kategori)->create(['dibuat_pada' => '2026-11-10 00:00:00']);
-        $cepat->riwayatStatus()->create(['status_baru' => StatusLaporan::Selesai, 'tampil_ke_pelapor' => false])->forceFill(['waktu' => '2026-11-10 04:48:00'])->save();
+        // Masuk Senin 9 Nov: selesai Selasa 10 Nov (1 hari kerja) dan Rabu 11 Nov (2 hari kerja), rata-rata 1,5.
+        foreach (['2026-11-10 02:00:00', '2026-11-11 02:00:00'] as $waktu) {
+            $laporan = Laporan::factory()->berstatus(StatusLaporan::Selesai)->for($this->sd)->for($kategori)->create(['dibuat_pada' => '2026-11-09 02:00:00']);
+            $laporan->riwayatStatus()->create(['status_baru' => StatusLaporan::Selesai, 'tampil_ke_pelapor' => false])->forceFill(['waktu' => $waktu])->save();
+        }
         $user = $this->pengguna(Peran::AdminPengaduan);
         $this->actingAs($user);
 
         Livewire::test(RekapEkspor::class)
-            ->assertSeeHtml('>0,2</td>')
-            ->assertDontSeeHtml('>0.2</td>')
+            ->assertSeeHtml('>1,5</td>')
+            ->assertDontSeeHtml('>1.5</td>')
+            ->assertSee('Rata-rata penyelesaian (hari kerja)')
             ->assertSee(RekapLaporan::CATATAN_PINDAH_WBS);
 
         $html = view('pdf.rekap', $this->dataPdf(app(EksporRekap::class)->data($user, $this->periode())))->render();
-        $this->assertStringContainsString('>0,2<', $html);
-        $this->assertStringNotContainsString('0.2', $html);
+        $this->assertStringContainsString('>1,5<', $html);
+        $this->assertStringNotContainsString('>1.5<', $html);
         $this->assertStringContainsString(RekapLaporan::CATATAN_PINDAH_WBS, $html);
-        $this->assertStringContainsString('0,2', $this->teksPdf(app(EksporRekap::class)->pdf($user, $this->periode())));
+        $this->assertStringContainsString('1,5', $this->teksPdf(app(EksporRekap::class)->pdf($user, $this->periode())));
     }
 
     public function test_excel_export_holds_only_numbers_and_is_logged(): void
@@ -202,7 +206,7 @@ class RekapEksporTest extends TestCase
      */
     private function dataPdf(array $data): array
     {
-        return [...$data, 'rekap' => $data, 'minimal' => 3, 'pencetak' => 'Pencetak Uji'];
+        return [...$data, 'rekap' => $data, 'minimal' => 3, 'pencetak' => 'Pencetak Uji', 'logo' => ''];
     }
 
     /**

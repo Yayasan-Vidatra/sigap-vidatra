@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\JenisLaporan;
 use Database\Factories\PengaturanFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Table;
@@ -42,6 +43,9 @@ class Pengaturan extends Model
 
     public const BANTUAN_JAM = 'bantuan.jam_layanan';
 
+    /** Surel tujuan berbagi akses Google Drive untuk bukti pengaduan (F-04, revisi 20-11). WBS memakai WBS_SALURAN_SUREL. */
+    public const PENGADUAN_SUREL_DRIVE = 'pengaduan.surel_berbagi_drive';
+
     /** Tanya jawab H-08 (/faq): JSON daftar {pertanyaan, jawaban}. */
     public const PUBLIK_FAQ = 'publik.faq';
 
@@ -56,6 +60,19 @@ class Pengaturan extends Model
         $nilai = self::query()->where('kunci', $kunci)->value('nilai');
 
         return is_string($nilai) && trim($nilai) !== '' ? trim($nilai) : null;
+    }
+
+    /**
+     * Butir "bagikan akses" di peringatan tautan Google Drive (F-04): menyebut surel tujuan dari Pengaturan (Pengaduan:
+     * PENGADUAN_SUREL_DRIVE, WBS: WBS_SALURAN_SUREL), atau teks cadangan bila belum diisi.
+     */
+    public static function teksBerbagiDrive(JenisLaporan $jenis): string
+    {
+        $surel = self::nilai($jenis === JenisLaporan::Wbs ? self::WBS_SALURAN_SUREL : self::PENGADUAN_SUREL_DRIVE);
+
+        return $surel === null
+            ? 'Bagikan akses hanya ke surel yang diberikan petugas, bukan "siapa saja yang memiliki tautan".'
+            : "Bagikan akses ke surel petugas {$surel}, bukan \"siapa saja yang memiliki tautan\".";
     }
 
     /**

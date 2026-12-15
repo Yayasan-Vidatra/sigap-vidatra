@@ -1427,6 +1427,63 @@ select.fi-select-input,
     background-color: var(--color-primary-600, #0f766e);
 }
 
+.sigap-tren {
+    width: 100%;
+    table-layout: fixed;
+    margin-bottom: 4px;
+}
+
+.sigap-tren td {
+    padding: 0;
+    text-align: center;
+    vertical-align: bottom;
+}
+
+.sigap-tren-pasangan {
+    width: 100%;
+}
+
+.sigap-tren-pasangan td {
+    padding: 0 2px;
+}
+
+.sigap-tren-nilai {
+    font-size: 11px;
+    color: var(--sigap-teks-3);
+}
+
+.sigap-tren-batang {
+    border-radius: 2px 2px 0 0;
+}
+
+.sigap-tren-masuk {
+    background-color: #1e3a9e;
+}
+
+.sigap-tren-selesai {
+    background-color: #9fb0e6;
+}
+
+.sigap-tren-bulan {
+    font-size: 12px;
+    padding-top: 4px;
+    border-top: 1px solid var(--sigap-garis);
+}
+
+.sigap-tren-legenda {
+    font-size: 13px;
+    color: var(--sigap-teks-3);
+    margin-bottom: 12px;
+}
+
+.sigap-tren-kunci {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border-radius: 2px;
+    vertical-align: middle;
+}
+
 .sigap-panduan {
     font-size: 14px;
     line-height: 1.6;

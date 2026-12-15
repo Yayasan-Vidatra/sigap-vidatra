@@ -87,6 +87,12 @@ class KontenPublik extends Page
                         TextInput::make('saluran_telepon')->label('Telepon/WhatsApp khusus WBS')->maxLength(50),
                         Textarea::make('saluran_surat')->label('Alamat surat')->rows(2)->maxLength(500)->columnSpanFull(),
                     ]),
+                Section::make('Tautan Google Drive')
+                    ->description('Alamat ini tampil di peringatan tautan Google Drive pada Formulir Pengaduan dan Lacak, sebagai '
+                        .'tujuan berbagi akses berkas. WBS memakai "Surel khusus WBS" di atas.')
+                    ->schema([
+                        TextInput::make('surel_drive_pengaduan')->label('Surel penerima berbagi Google Drive (Pengaduan)')->email()->maxLength(150),
+                    ]),
                 Section::make('Kontak bantuan formulir')
                     ->description('Tampil di Formulir Pengaduan dan halaman WBS dengan judul "Kesulitan mengisi formulir?". '
                         .'Kosongkan WhatsApp dan surel bila belum tersedia; bagian ini lalu tidak ditampilkan.')
@@ -177,6 +183,7 @@ class KontenPublik extends Page
             Pengaturan::BANTUAN_WA => $data['bantuan_wa'] ?? null,
             Pengaturan::BANTUAN_SUREL => $data['bantuan_surel'] ?? null,
             Pengaturan::BANTUAN_JAM => $data['bantuan_jam'] ?? null,
+            Pengaturan::PENGADUAN_SUREL_DRIVE => $data['surel_drive_pengaduan'] ?? null,
             Pengaturan::PUBLIK_FAQ => $data['faq'] ?? [],
             Pengaturan::PUBLIK_PRIVASI => $data['privasi'] ?? [],
         ]);
@@ -197,6 +204,7 @@ class KontenPublik extends Page
             'bantuan_wa' => $isian[Pengaturan::BANTUAN_WA],
             'bantuan_surel' => $isian[Pengaturan::BANTUAN_SUREL],
             'bantuan_jam' => $isian[Pengaturan::BANTUAN_JAM],
+            'surel_drive_pengaduan' => $isian[Pengaturan::PENGADUAN_SUREL_DRIVE],
             'faq' => $isian[Pengaturan::PUBLIK_FAQ],
             'privasi' => $isian[Pengaturan::PUBLIK_PRIVASI],
         ];

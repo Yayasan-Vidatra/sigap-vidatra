@@ -12,6 +12,7 @@ use App\Exceptions\AksiPengaduanTidakSah;
 use App\Models\Lampiran;
 use App\Models\Laporan;
 use App\Models\LogAudit;
+use App\Models\Pengaturan;
 use App\Models\Pesan;
 use App\Models\RiwayatStatus;
 use App\Models\TautanBukti;
@@ -264,7 +265,7 @@ class LacakController extends Controller
             'status' => [
                 'nilai' => $laporan->status->value,
                 'label' => $laporan->status->labelUntukPelapor(),
-                'penjelasan' => $laporan->status->penjelasanUntukPelapor($laporan->jenis),
+                'penjelasan' => $laporan->status->penjelasanUntukPelapor($laporan->jenis, diLacak: true),
             ],
             // Baris tanpa perubahan status (mis. koreksi kedudukan terlapor) hanya untuk petugas.
             'riwayat' => $laporan->riwayatStatus
@@ -303,6 +304,7 @@ class LacakController extends Controller
             'penilaian' => $laporan->penilaian,
             'berhasil' => $wbs ? null : session('lacak_berhasil'),
             'maksTautan' => TautanBukti::MAKS,
+            'berbagiDrive' => Pengaturan::teksBerbagiDrive($laporan->jenis),
             'aturanLampiran' => $wbs ? WbsController::aturanLampiran() : [
                 'maks_berkas' => (int) config('sigap.lampiran.maks_berkas'),
                 'maks_total_mb' => (int) config('sigap.lampiran.maks_total_mb'),

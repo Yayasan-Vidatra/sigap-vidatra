@@ -32,6 +32,7 @@ class PengelolaKontenPublik
         Pengaturan::BANTUAN_WA,
         Pengaturan::BANTUAN_SUREL,
         Pengaturan::BANTUAN_JAM,
+        Pengaturan::PENGADUAN_SUREL_DRIVE,
     ];
 
     /** Kunci daftar (JSON) beserta kolom setiap butirnya. */

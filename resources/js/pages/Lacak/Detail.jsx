@@ -249,7 +249,7 @@ export function KartuStatus({ status, targetSelesai = null, tahapan = [], riwaya
     );
 }
 
-function Pesan({ pesan, bolehKirimPesan, aturanLampiran, maksTautan }) {
+function Pesan({ pesan, bolehKirimPesan, aturanLampiran, maksTautan, berbagiDrive }) {
     const form = useForm({ isi: '', lampiran: [], tautan: [], setuju_tautan: false });
     const [sedangMengunggah, setSedangMengunggah] = useState(false);
     const [kunciUnggah, setKunciUnggah] = useState(0);
@@ -305,6 +305,7 @@ function Pesan({ pesan, bolehKirimPesan, aturanLampiran, maksTautan }) {
                         tautan={form.data.tautan}
                         setuju={form.data.setuju_tautan}
                         maks={maksTautan}
+                        berbagi={berbagiDrive}
                         galat={form.errors}
                         onChange={(tautan, setuju) => form.setData((isian) => ({ ...isian, tautan, setuju_tautan: setuju }))}
                     />
@@ -333,7 +334,7 @@ export function Info({ label, children }) {
  */
 export default function Detail(props) {
     const { kodeLacak, judul, unit, kategori, dibuatPada, status, riwayat, tahapan = [], targetSelesai, pesan, bolehMenanggapi } = props;
-    const { batasTanggapan, bolehMenilai, penilaian, masaSesiMenit, berhasil, aturanLampiran, bolehKirimPesan, maksTautan } = props;
+    const { batasTanggapan, bolehMenilai, penilaian, masaSesiMenit, berhasil, aturanLampiran, bolehKirimPesan, maksTautan, berbagiDrive } = props;
 
     useKeluarOtomatis(masaSesiMenit);
 
@@ -375,7 +376,7 @@ export default function Detail(props) {
                 )}
 
                 <div className="flex flex-wrap items-start gap-6">
-                    <Pesan pesan={pesan} bolehKirimPesan={bolehKirimPesan} aturanLampiran={aturanLampiran} maksTautan={maksTautan} />
+                    <Pesan pesan={pesan} bolehKirimPesan={bolehKirimPesan} aturanLampiran={aturanLampiran} maksTautan={maksTautan} berbagiDrive={berbagiDrive} />
 
                     <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-4">
                         <Kartu as="div" className="flex flex-col gap-2 sm:p-6">

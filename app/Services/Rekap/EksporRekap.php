@@ -39,7 +39,7 @@ class EksporRekap
         $writer->addRow(Row::fromValues(['Periode', $data['periode']]));
         $writer->addRow(Row::fromValues(['Unit', $data['unit'], 'Kategori', $data['kategori']]));
         $writer->addRow(Row::fromValues([]));
-        $writer->addRow(Row::fromValues(['Unit', 'Kategori', 'Jumlah', 'Selesai', 'Rata-rata hari penyelesaian', 'Lewat batas waktu']));
+        $writer->addRow(Row::fromValues(['Unit', 'Kategori', 'Jumlah', 'Selesai', 'Rata-rata penyelesaian (hari kerja)', 'Lewat batas waktu']));
 
         foreach ($data['pengaduan'] as $baris) {
             $writer->addRow(Row::fromValues([
@@ -76,7 +76,8 @@ class EksporRekap
     public function pdf(User $user, array $filter): string
     {
         $data = $this->data($user, $filter);
-        $dompdf = Pdf::loadView('pdf.rekap', [...$data, 'rekap' => $data, 'minimal' => RekapLaporan::MINIMAL_WBS, 'pencetak' => $user->name])
+        $logo = 'data:image/png;base64,'.base64_encode((string) file_get_contents(public_path('img/logo-96.png')));
+        $dompdf = Pdf::loadView('pdf.rekap', [...$data, 'rekap' => $data, 'minimal' => RekapLaporan::MINIMAL_WBS, 'pencetak' => $user->name, 'logo' => $logo])
             ->setPaper('a4', 'portrait')
             ->getDomPDF();
         $dompdf->render();

@@ -10,15 +10,17 @@ import { gayaIsian } from '../layouts/PublicLayout';
  * Props: tautan (daftar alamat), setuju (boolean), onChange(tautan, setuju), maks, galat (objek errors dari server),
  * warna ('pengaduan' atau 'wbs').
  */
-const PERINGATAN = [
-    'Berkas di Google Drive tidak dapat dipindai antivirus oleh sistem.',
-    'Berkas tidak dapat dienkripsi oleh sistem.',
-    'Jangan hapus berkas atau cabut aksesnya sebelum laporan dinyatakan selesai.',
-    'Alamat surel pemilik Drive dapat dilihat petugas.',
-    'Bagikan akses ke surel petugas, bukan "siapa saja yang memiliki tautan".',
-];
-
-export default function TautanDrive({ tautan, setuju, onChange, maks = 5, galat = {}, warna = 'pengaduan' }) {
+/*
+ * berbagi: butir "bagikan akses" dari server (Pengaturan::teksBerbagiDrive), berisi surel tujuan atau teks cadangan.
+ */
+export default function TautanDrive({ tautan, setuju, onChange, maks = 5, galat = {}, warna = 'pengaduan', berbagi }) {
+    const peringatan = [
+        'Berkas di Google Drive tidak dapat dipindai antivirus oleh sistem.',
+        'Berkas tidak dapat dienkripsi oleh sistem.',
+        'Jangan hapus berkas atau cabut aksesnya sebelum laporan dinyatakan selesai.',
+        'Alamat surel pemilik Drive dapat dilihat petugas.',
+        berbagi,
+    ];
     const [tahap, setTahap] = useState(setuju ? 'isi' : 'tutup');
     const id = useId();
     const aksen = warna === 'wbs' ? 'text-wbs-700' : 'text-pengaduan-700';
@@ -62,7 +64,7 @@ export default function TautanDrive({ tautan, setuju, onChange, maks = 5, galat 
                     Sebelum menempel tautan Google Drive
                 </h3>
                 <ul className="flex list-disc flex-col gap-1.5 pl-5 text-sm leading-relaxed text-amber-950">
-                    {PERINGATAN.map((butir) => (
+                    {peringatan.map((butir) => (
                         <li key={butir}>{butir}</li>
                     ))}
                 </ul>
@@ -96,7 +98,7 @@ export default function TautanDrive({ tautan, setuju, onChange, maks = 5, galat 
         <fieldset className="flex flex-col gap-2.5 rounded-2xl border border-garis bg-white p-4 sm:p-5">
             <legend className="px-1 text-[15px] font-semibold">Tautan Google Drive</legend>
             <p className="text-sm text-slate-600">
-                Paling banyak {maks} tautan, hanya dari drive.google.com atau docs.google.com. Bagikan akses ke surel petugas.
+                Paling banyak {maks} tautan, hanya dari drive.google.com atau docs.google.com. {berbagi}
             </p>
             {tautan.map((item, indeks) => (
                 <div key={indeks} className="flex flex-wrap items-center gap-2">

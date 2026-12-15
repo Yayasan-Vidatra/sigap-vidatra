@@ -25,7 +25,7 @@
     </table>
 
     <h3 class="sigap-laporan-subjudul">Kepatuhan SLA per unit dan kategori</h3>
-    <p class="sigap-laporan-catatan">Kepatuhan = selesai tepat waktu dibagi pengaduan yang sudah bisa dinilai (selesai, atau masih berjalan melewati batas waktu). Rata-rata hari penyelesaian di tabel rinci dihitung dalam hari kalender.</p>
+    <p class="sigap-laporan-catatan">Kepatuhan = selesai tepat waktu dibagi pengaduan yang sudah bisa dinilai (selesai, atau belum selesai dan sudah melewati batas waktu). Lama penyelesaian dihitung dalam hari kerja, tanpa masa jeda "Menunggu info pelapor".</p>
     <table class="sigap-tabel-rekap">
         <thead><tr><th scope="col">Unit</th><th scope="col" class="sigap-angka">Tepat waktu</th><th scope="col" class="sigap-angka">Dinilai</th><th scope="col" class="sigap-angka">Kepatuhan</th></tr></thead>
         <tbody>
@@ -50,7 +50,7 @@
         <thead>
             <tr>
                 <th scope="col">Unit</th><th scope="col">Kategori</th><th scope="col" class="sigap-angka">Jumlah</th><th scope="col" class="sigap-angka">Selesai</th>
-                <th scope="col" class="sigap-angka">Rata-rata hari penyelesaian</th><th scope="col" class="sigap-angka">Lewat batas waktu</th>
+                <th scope="col" class="sigap-angka">Rata-rata penyelesaian (hari kerja)</th><th scope="col" class="sigap-angka">Lewat batas waktu</th>
             </tr>
         </thead>
         <tbody>
@@ -66,16 +66,8 @@
         </tbody>
     </table>
 
-    <h3 class="sigap-laporan-subjudul">Tren bulanan (pengaduan masuk)</h3>
-    @include('laporan.batang', ['baris' => array_map(fn (array $item): array => ['label' => $item['bulan'], 'nilai' => $item['masuk']], $p['tren'])])
-    <table class="sigap-tabel-rekap">
-        <thead><tr><th scope="col">Bulan</th><th scope="col" class="sigap-angka">Masuk</th><th scope="col" class="sigap-angka">Selesai</th></tr></thead>
-        <tbody>
-            @foreach ($p['tren'] as $item)
-                <tr><td>{{ $item['bulan'] }}</td><td class="sigap-angka">{{ $item['masuk'] }}</td><td class="sigap-angka">{{ $item['selesai'] }}</td></tr>
-            @endforeach
-        </tbody>
-    </table>
+    <h3 class="sigap-laporan-subjudul">Tren bulanan</h3>
+    @include('laporan.tren', ['tren' => $p['tren']])
 
     <h3 class="sigap-laporan-subjudul">5 kategori terbanyak per unit</h3>
     <table class="sigap-tabel-rekap">

@@ -56,6 +56,7 @@ class PengaduanController extends Controller
                     ->all(),
             ],
             'maksTautan' => TautanBukti::MAKS,
+            'berbagiDrive' => Pengaturan::teksBerbagiDrive(JenisLaporan::Pengaduan),
             'kontakBantuan' => Pengaturan::kontakBantuan(),
         ]);
     }

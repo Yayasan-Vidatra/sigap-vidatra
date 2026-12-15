@@ -10,7 +10,7 @@ use App\Filament\Support\WarnaPanel;
 use App\Models\Laporan;
 use App\Models\User;
 use App\Services\Pengaduan\PesanLaporan;
-use App\Services\Rekap\RekapLaporan;
+use App\Services\Rekap\WaktuPenanganan;
 use App\Services\WaktuLokal;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\DatePicker;
@@ -148,17 +148,15 @@ class PengaduanTable
     }
 
     /**
-     * Pengaduan yang masih berjalan (Diproses atau Menunggu konfirmasi) dan sudah melewati batas waktu, sama dengan
-     * kartu "Lewat batas waktu" di Dasbor (RekapLaporan::ringkasan).
+     * Pengaduan belum selesai yang sudah melewati batas waktu, sama dengan kartu "Lewat batas waktu" di Dasbor
+     * (WaktuPenanganan::berjalanLewatBatas).
      *
      * @param  Builder<Laporan>  $query
      * @return Builder<Laporan>
      */
     public static function lewatBatasQuery(Builder $query): Builder
     {
-        return $query
-            ->whereIn('status', array_map(fn (StatusLaporan $status): string => $status->value, RekapLaporan::STATUS_PENGADUAN_BERJALAN))
-            ->where('batas_waktu', '<', now());
+        return WaktuPenanganan::berjalanLewatBatas($query);
     }
 
     /**
@@ -188,11 +186,11 @@ class PengaduanTable
     }
 
     /**
-     * Pengaduan yang masih ditangani unit dan sudah melewati batas waktu SLA.
+     * Pengaduan belum selesai yang sudah melewati batas waktu (aturan bersama WaktuPenanganan::terlambat).
      */
     public static function lewatBatas(Laporan $laporan): bool
     {
-        return $laporan->status === StatusLaporan::Diproses && ($laporan->batas_waktu?->isPast() ?? false);
+        return $laporan->status !== StatusLaporan::Selesai && WaktuPenanganan::terlambat($laporan);
     }
 
     private static function penggunaAdminSekolah(): bool

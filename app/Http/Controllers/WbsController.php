@@ -104,6 +104,7 @@ class WbsController extends Controller
             'maksTerlapor' => (int) config('sigap.wbs.maks_terlapor'),
             'aturanLampiran' => self::aturanLampiran(),
             'maksTautan' => TautanBukti::MAKS,
+            'berbagiDrive' => Pengaturan::teksBerbagiDrive(JenisLaporan::Wbs),
             'kontakBantuan' => Pengaturan::kontakBantuan(),
         ]);
     }
