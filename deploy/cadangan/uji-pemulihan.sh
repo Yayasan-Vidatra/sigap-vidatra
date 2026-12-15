@@ -1,16 +1,17 @@
 #!/usr/bin/env bash
 # SIGAP Vidatra, uji pemulihan (NF-04). Dipasang ke /usr/local/sbin/sigap-uji-pemulihan; cron mingguan, atau
 # jalankan manual: sudo sigap-uji-pemulihan
-# Memulihkan cadangan terbaru ke basis data sementara sigap_uji_pulih dan folder sementara, membandingkan jumlah
+# Memulihkan cadangan terbaru ke basis data sementara DB_UJI (sigap_vidatra_uji_pulih) dan folder sementara, membandingkan jumlah
 # baris dan berkas dengan data produksi, memeriksa sebagian data repositori, lalu membersihkan semuanya.
 # Tidak menyentuh basis data atau berkas produksi, dan tidak membutuhkan kunci aplikasi.
 set -euo pipefail
 
 # shellcheck source=/dev/null
 source /etc/sigap/cadangan.env
-export RESTIC_REPOSITORY RESTIC_PASSWORD_FILE AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY
+APP_USER=${APP_USER:-sigap}
+DB_UJI=${DB_UJI:-sigap_vidatra_uji_pulih}
+export RESTIC_REPOSITORY RESTIC_PASSWORD_FILE AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY RCLONE_CONFIG
 
-DB_UJI=sigap_uji_pulih
 SEMENTARA="$(mktemp -d /var/tmp/sigap-uji-pulih.XXXXXX)"
 mysql_() { mysql --defaults-extra-file="$MYSQL_CNF" "$@"; }
 
@@ -20,7 +21,7 @@ bersihkan() {
 }
 peringatan() {
     local pesan="Uji pemulihan cadangan SIGAP GAGAL di $(hostname) pada $(date -Is): $1"
-    sudo -u www-data php "$APP_DIR/artisan" sigap:peringatan-pemantauan "$pesan" >/dev/null 2>&1 \
+    sudo -u "$APP_USER" php "$APP_DIR/artisan" sigap:peringatan-pemantauan "$pesan" >/dev/null 2>&1 \
         || logger -t sigap-uji-pemulihan "$pesan"
 }
 trap bersihkan EXIT

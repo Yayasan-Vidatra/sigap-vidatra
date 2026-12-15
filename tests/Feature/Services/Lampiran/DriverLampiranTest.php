@@ -24,14 +24,15 @@ class DriverLampiranTest extends TestCase
 {
     use MembuatBerkasUji;
 
-    public function test_clamav_reports_a_clean_file(): void
+    public function test_clamav_scans_through_the_running_clamd_daemon_and_reports_a_clean_file(): void
     {
         Process::fake(['*' => Process::result(exitCode: 0)]);
+        $berkas = $this->pdfUji();
 
-        $hasil = (new PemindaiClamav)->pindai($this->pdfUji());
+        $hasil = (new PemindaiClamav)->pindai($berkas);
 
         $this->assertSame(StatusPindai::Bersih, $hasil['status']);
-        Process::assertRan(fn (PendingProcess $proses): bool => $proses->command[0] === 'clamscan');
+        Process::assertRan(fn (PendingProcess $proses): bool => $proses->command === ['clamdscan', '--fdpass', '--no-summary', '--infected', $berkas]);
     }
 
     public function test_clamav_quarantines_an_infected_file_with_the_threat_name(): void

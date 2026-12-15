@@ -67,6 +67,40 @@ class PenyimpananLampiranTest extends TestCase
         $penyimpanan->salinIsiKe($path, terenkripsi: true, keluaran: fopen('php://memory', 'w+b'));
     }
 
+    public function test_key_is_read_from_a_file_outside_the_app_when_the_env_value_is_empty(): void
+    {
+        $berkas = tempnam(sys_get_temp_dir(), 'kunci');
+        file_put_contents($berkas, "a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s=\n");
+        $lama = ['LAMPIRAN_KUNCI_ENKRIPSI' => getenv('LAMPIRAN_KUNCI_ENKRIPSI'), 'LAMPIRAN_KUNCI_BERKAS' => getenv('LAMPIRAN_KUNCI_BERKAS')];
+
+        try {
+            $this->aturEnv(['LAMPIRAN_KUNCI_ENKRIPSI' => '', 'LAMPIRAN_KUNCI_BERKAS' => $berkas]);
+            $this->assertSame('a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s=', (require config_path('sigap.php'))['lampiran']['kunci_enkripsi']);
+
+            $this->aturEnv(['LAMPIRAN_KUNCI_BERKAS' => $berkas.'-tidak-ada']);
+            $this->assertNull((require config_path('sigap.php'))['lampiran']['kunci_enkripsi']);
+        } finally {
+            $this->aturEnv($lama);
+            unlink($berkas);
+        }
+    }
+
+    /**
+     * @param  array<string, string|false>  $nilai
+     */
+    private function aturEnv(array $nilai): void
+    {
+        foreach ($nilai as $nama => $isi) {
+            if ($isi === false) {
+                unset($_ENV[$nama], $_SERVER[$nama]);
+                putenv($nama);
+            } else {
+                $_ENV[$nama] = $_SERVER[$nama] = $isi;
+                putenv("{$nama}={$isi}");
+            }
+        }
+    }
+
     public function test_encrypting_without_a_key_is_refused(): void
     {
         Storage::fake('lampiran');

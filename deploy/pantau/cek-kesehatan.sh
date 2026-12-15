@@ -7,6 +7,7 @@
 set -uo pipefail
 
 APP_DIR=/var/www/sigap
+APP_USER=sigap
 URL=https://sigap.vidatra.sch.id/kesehatan
 STATUS_DIR=/var/lib/sigap-pantau
 JEDA_ULANG_DETIK=3600
@@ -18,7 +19,7 @@ jawaban=$(curl -sS --max-time 15 -o - -w '\n%{http_code}' "$URL" 2>&1)
 kode=$(tail -n1 <<<"$jawaban")
 [[ $kode == 200 ]] || masalah+=("/kesehatan menjawab $kode: $(head -n1 <<<"$jawaban" | cut -c1-200)")
 
-for layanan in nginx php8.3-fpm mysql cron supervisor; do
+for layanan in nginx php8.3-fpm mysql cron supervisor clamav-daemon; do
     systemctl is-active --quiet "$layanan" || masalah+=("layanan $layanan tidak berjalan")
 done
 
@@ -29,7 +30,7 @@ pakai=$(df -P "$APP_DIR" | awk 'NR==2 {gsub("%", "", $5); print $5}')
 (( pakai < 90 )) || masalah+=("disk terpakai ${pakai}%")
 
 kirim() {
-    sudo -u www-data php "$APP_DIR/artisan" sigap:peringatan-pemantauan "$1" >/dev/null 2>&1 \
+    sudo -u "$APP_USER" php "$APP_DIR/artisan" sigap:peringatan-pemantauan "$1" >/dev/null 2>&1 \
         || logger -t sigap-pantau "$1"
 }
 

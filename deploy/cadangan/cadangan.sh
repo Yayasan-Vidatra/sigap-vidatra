@@ -6,24 +6,33 @@
 #   disimpan di basis data maupun cadangannya). Isi WBS dan identitas pelapor di cadangan tetap terenkripsi; untuk
 #   memulihkan, kunci diminta dari pemegang kendali ganda.
 # - Cadangan lebih lama dari SIMPAN_HARI dihapus, lalu repositori diperiksa. Kegagalan dikirim ke pengelola TI.
+# - Server dipakai bersama Folder Kerja SPI: repositori restic SIGAP harus terpisah dari milik SPI.
 set -euo pipefail
 
 # shellcheck source=/dev/null
 source /etc/sigap/cadangan.env
-export RESTIC_REPOSITORY RESTIC_PASSWORD_FILE AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY
+APP_USER=${APP_USER:-sigap}
+export RESTIC_REPOSITORY RESTIC_PASSWORD_FILE AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY RCLONE_CONFIG
 
 peringatan() {
     local pesan="Cadangan SIGAP gagal di $(hostname) pada $(date -Is): $1"
-    sudo -u www-data php "$APP_DIR/artisan" sigap:peringatan-pemantauan "$pesan" >/dev/null 2>&1 \
+    sudo -u "$APP_USER" php "$APP_DIR/artisan" sigap:peringatan-pemantauan "$pesan" >/dev/null 2>&1 \
         || logger -t sigap-cadangan "$pesan"
 }
 trap 'peringatan "baris $LINENO, perintah: $BASH_COMMAND"' ERR
 
+repo_spi=$(grep -E '^BACKUP_RESTIC_REPOSITORY=' "${SPI_ENV:-/var/www/spi-vidatra/.env}" 2>/dev/null | cut -d= -f2- | tr -d '"' || true)
+if [[ -n $repo_spi && $repo_spi == "$RESTIC_REPOSITORY" ]]; then
+    peringatan "RESTIC_REPOSITORY sama dengan repositori cadangan Folder Kerja SPI; pakai repositori sendiri."
+    exit 1
+fi
+
 restic cat config >/dev/null 2>&1 || restic init
 
 # 1. Basis data. --single-transaction tanpa mengunci tabel; trigger log_audit dan riwayat_pengaturan ikut.
+# --set-gtid-purged=OFF: tanpa FLUSH TABLES WITH READ LOCK, jadi cukup hak pengguna sigap di basis datanya sendiri.
 mysqldump --defaults-extra-file="$MYSQL_CNF" --single-transaction --quick --routines --triggers --events \
-    --no-tablespaces "$DB_NAME" \
+    --no-tablespaces --set-gtid-purged=OFF "$DB_NAME" \
     | restic backup --stdin --stdin-filename sigap-db.sql --tag sigap-db --host sigap
 
 # 2. Berkas privat (lampiran, bukti penyelesaian, berkas jaminan). Unggahan setengah jadi tidak ikut.
