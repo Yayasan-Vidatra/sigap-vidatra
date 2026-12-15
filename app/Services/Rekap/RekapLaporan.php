@@ -55,11 +55,37 @@ class RekapLaporan
     }
 
     /**
-     * H-18 Rekap dan Ekspor: Admin, Pimpinan Yayasan, dan Penerima Hasil (TOR H-18, Rancangan Bagian 11 no. 7).
+     * H-18 Laporan: Admin, PIC Unit (hanya unitnya), Pimpinan Yayasan, dan Penerima Hasil (TOR H-18, Rancangan Bagian 11
+     * no. 7, log deviasi 2026-11-20).
      */
     public static function bolehBukaRekap(User $user): bool
     {
-        return in_array($user->peran, [Peran::AdminPengaduan, ...Laporan::PERAN_REKAP_AGREGAT], true);
+        return self::bolehRekapPengaduan($user);
+    }
+
+    /**
+     * Angka WBS di bawah 3 (termasuk 0) disembunyikan menjadi null dan tampil "< 3" (F-13).
+     */
+    public static function samarkan(int $jumlah): ?int
+    {
+        return $jumlah >= self::MINIMAL_WBS ? $jumlah : null;
+    }
+
+    /**
+     * Teks angka WBS yang sudah disamarkan.
+     */
+    public static function teksWbs(int|float|null $nilai): string
+    {
+        return match (true) {
+            $nilai === null => '< '.self::MINIMAL_WBS,
+            is_float($nilai) => self::angka($nilai),
+            default => (string) $nilai,
+        };
+    }
+
+    public static function persen(?int $nilai): string
+    {
+        return $nilai === null ? '-' : "{$nilai}%";
     }
 
     /**

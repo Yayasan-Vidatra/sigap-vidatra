@@ -5,6 +5,7 @@ namespace App\Filament\Resources\LaporanWbs\Pages;
 use App\Enums\StatusLaporan;
 use App\Filament\Concerns\MenampilkanTombolStatus;
 use App\Filament\Resources\LaporanWbs\LaporanWbsResource;
+use App\Filament\Support\AksiEksporExcel;
 use App\Models\Laporan;
 use Filament\Actions\Action;
 use Filament\Resources\Pages\ListRecords;
@@ -35,6 +36,7 @@ class ListLaporanWbs extends ListRecords
                 ->color('wbs')
                 ->authorize('catatLaporanMasuk', Laporan::class)
                 ->url(LaporanWbsResource::getUrl('catat')),
+            AksiEksporExcel::make('wbs'),
         ];
     }
 

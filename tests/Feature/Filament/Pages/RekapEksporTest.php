@@ -25,7 +25,7 @@ use Tests\Concerns\MembacaPdf;
 use Tests\TestCase;
 
 /**
- * H-18 Rekap dan Ekspor (US-23, UC-14, F-14).
+ * H-18 Laporan, dahulu Rekap dan Ekspor (US-23, UC-14, F-14).
  */
 class RekapEksporTest extends TestCase
 {
@@ -67,7 +67,7 @@ class RekapEksporTest extends TestCase
             'pengurus harian' => [Peran::PengurusHarian, true],
             'dewan pengawas' => [Peran::DewanPengawas, true],
             'pembina' => [Peran::Pembina, true],
-            'pic unit' => [Peran::PicUnit, false],
+            'pic unit' => [Peran::PicUnit, true],
             'super admin' => [Peran::SuperAdmin, false],
             'ketua tim wbs' => [Peran::KetuaTimWbs, false],
             'kepala sekolah' => [Peran::KepalaSekolah, false],
@@ -76,11 +76,11 @@ class RekapEksporTest extends TestCase
     }
 
     #[DataProvider('peran')]
-    public function test_only_admin_leadership_and_result_recipients_open_the_recap(Peran $peran, bool $boleh): void
+    public function test_only_admin_pic_leadership_and_result_recipients_open_the_report_page(Peran $peran, bool $boleh): void
     {
         $user = $this->pengguna($peran);
 
-        $this->actingAs($user)->get('/panel/rekap')->assertStatus($boleh ? 200 : 403);
+        $this->actingAs($user)->get('/panel/laporan')->assertStatus($boleh ? 200 : 403);
 
         if (! $boleh) {
             try {
@@ -131,7 +131,7 @@ class RekapEksporTest extends TestCase
             ->assertDontSeeHtml('>0.2</td>')
             ->assertSee(RekapLaporan::CATATAN_PINDAH_WBS);
 
-        $html = view('pdf.rekap', [...app(EksporRekap::class)->data($user, $this->periode()), 'minimal' => 3])->render();
+        $html = view('pdf.rekap', $this->dataPdf(app(EksporRekap::class)->data($user, $this->periode())))->render();
         $this->assertStringContainsString('>0,2<', $html);
         $this->assertStringNotContainsString('0.2', $html);
         $this->assertStringContainsString(RekapLaporan::CATATAN_PINDAH_WBS, $html);
@@ -168,7 +168,7 @@ class RekapEksporTest extends TestCase
         $this->assertStringStartsWith('%PDF', $ekspor->pdf($user, $this->periode()));
         $this->assertDatabaseHas('log_audit', ['user_id' => $user->id, 'aksi' => AksiAudit::MengeksporRekap->value, 'objek' => 'rekap:pdf:2026-01-01..2026-11-30:unit=semua:kategori=semua']);
 
-        $html = view('pdf.rekap', [...$ekspor->data($user, $this->periode()), 'minimal' => 3])->render();
+        $html = view('pdf.rekap', $this->dataPdf($ekspor->data($user, $this->periode())))->render();
         $this->assertStringContainsString('SMA YPVDP', $html);
         foreach (['Penyalahgunaan dana', 'Dana BOS dipakai pribadi', 'Atap kelas bocor', 'Sari Pelapor', 'Catatan internal rahasia'] as $rahasia) {
             $this->assertStringNotContainsString($rahasia, $html);
@@ -180,7 +180,7 @@ class RekapEksporTest extends TestCase
         $this->actingAs($this->pengguna(Peran::AdminPengaduan));
 
         Livewire::test(RekapEkspor::class)->callAction('eksporExcel')->assertFileDownloaded();
-        Livewire::test(RekapEkspor::class)->callAction('eksporPdf')->assertFileDownloaded();
+        Livewire::test(RekapEkspor::class)->callAction('unduhPdf')->assertFileDownloaded();
 
         $this->assertDatabaseCount('log_audit', 2);
     }
@@ -194,6 +194,15 @@ class RekapEksporTest extends TestCase
         } finally {
             $this->assertDatabaseMissing('log_audit', ['aksi' => AksiAudit::MengeksporRekap->value]);
         }
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function dataPdf(array $data): array
+    {
+        return [...$data, 'rekap' => $data, 'minimal' => 3, 'pencetak' => 'Pencetak Uji'];
     }
 
     /**
