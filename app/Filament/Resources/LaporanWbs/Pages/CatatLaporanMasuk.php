@@ -90,7 +90,7 @@ class CatatLaporanMasuk extends CreateRecord
                     ->schema([
                         Select::make('kategori_id')
                             ->label('Jenis pelanggaran')
-                            ->options(fn (): array => Kategori::query()->where('jenis', JenisLaporan::Wbs->value)->orderBy('id')->pluck('nama', 'id')->all())
+                            ->options(fn (): array => Kategori::query()->dipilih(JenisLaporan::Wbs)->pluck('nama', 'id')->all())
                             ->required(),
                         Select::make('unit_id')
                             ->label('Unit')

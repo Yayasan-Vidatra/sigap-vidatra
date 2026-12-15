@@ -41,6 +41,15 @@ class LaporanPolicy
      * hanya untuk Ketua Tim WBS atau penelaah pengganti menurut matriks (US-16). Setiap pembukaannya dicatat di
      * log audit oleh halaman yang menampilkannya.
      */
+    /**
+     * Menempel atau melepas label pengaduan (F-07): sama dengan hak mengelola pengaduan di Kotak Masuk. PIC Unit hanya
+     * melihat label.
+     */
+    public function aturLabelPengaduan(User $user, Laporan $laporan): bool
+    {
+        return ! $laporan->isWbs() && $this->kelolaPengaduan($user, $laporan);
+    }
+
     public function lihatIdentitasPelapor(User $user, Laporan $laporan): bool
     {
         if ($laporan->isWbs()) {

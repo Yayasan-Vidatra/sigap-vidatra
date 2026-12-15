@@ -59,6 +59,7 @@ class PembuatLaporanWbs
             'kedudukan_terlapor' => $data['kedudukan_terlapor'],
             'status' => StatusLaporan::Diterima,
             'batas_waktu' => TahapWbs::Telaah->batasDari(now()),
+            'tenggat_hari_kerja' => TahapWbs::salinan(),
             'pin_hash' => $pin,
         ]);
 

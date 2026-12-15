@@ -22,7 +22,6 @@ class HalamanInformasiControllerTest extends TestCase
         ]);
         Kategori::factory()->create(['nama' => 'Kebersihan', 'sla_tanggapan_hari' => 2, 'sla_hari' => 14]);
         Kategori::factory()->wbs()->create(['nama' => 'Suap atau gratifikasi']);
-        config(['sigap.wbs.telaah_hari_kerja' => 5, 'sigap.wbs.investigasi_hari_kerja' => 30, 'sigap.wbs.perpanjangan_hari_kerja' => 30]);
 
         $this->get('/faq')
             ->assertOk()

@@ -32,6 +32,7 @@ class ListPengaduan extends ListRecords
             StatusLaporan::Diterima->value => 'Diterima',
             StatusLaporan::Terverifikasi->value => 'Terverifikasi',
             StatusLaporan::Diproses->value => 'Diproses',
+            StatusLaporan::MenungguInfoPelapor->value => 'Menunggu info pelapor',
             StatusLaporan::MenungguKonfirmasi->value => 'Menunggu konfirmasi',
             StatusLaporan::Selesai->value => 'Selesai',
             StatusLaporan::Ditolak->value => 'Ditolak',

@@ -36,6 +36,7 @@ class PengaduanUnitTable
                     ->wrap()
                     ->color(fn (StatusLaporan $state): string => PengaduanTable::warnaStatus($state))
                     ->width('176px'),
+                TextColumn::make('label.nama')->label('Label')->badge()->color('gray')->placeholder('–')->wrap()->width('140px'),
                 TextColumn::make('prioritas')
                     ->label('Prioritas')
                     ->placeholder('–')
@@ -62,13 +63,14 @@ class PengaduanUnitTable
             ->filters([
                 SelectFilter::make('status')
                     ->label('Status')
-                    ->options(collect([StatusLaporan::Diproses, StatusLaporan::MenungguKonfirmasi, StatusLaporan::Selesai])
+                    ->options(collect([StatusLaporan::Diproses, StatusLaporan::MenungguInfoPelapor, StatusLaporan::MenungguKonfirmasi, StatusLaporan::Selesai])
                         ->mapWithKeys(fn (StatusLaporan $status): array => [$status->value => $status->getLabel()])
                         ->all()),
                 SelectFilter::make('prioritas')->label('Prioritas')->options(Prioritas::class),
                 SelectFilter::make('kategori_id')
                     ->label('Kategori')
-                    ->relationship('kategori', 'nama', fn (Builder $query) => $query->where('jenis', JenisLaporan::Pengaduan->value)),
+                    ->relationship('kategori', 'nama', fn (Builder $query) => $query->where('jenis', JenisLaporan::Pengaduan->value)->urutTampil()),
+                PengaduanTable::filterLabel(),
                 Filter::make('belum_ditindaklanjuti')
                     ->label('Tindak lanjut belum diisi')
                     ->toggle()

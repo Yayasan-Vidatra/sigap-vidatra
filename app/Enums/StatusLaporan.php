@@ -13,6 +13,7 @@ enum StatusLaporan: string implements HasLabel
     case Terverifikasi = 'terverifikasi';
     case Diproses = 'diproses';
     case MenungguKonfirmasi = 'menunggu_konfirmasi';
+    case MenungguInfoPelapor = 'menunggu_info_pelapor';
     case Selesai = 'selesai';
     case Ditolak = 'ditolak';
     case DipindahKeWbs = 'dipindah_ke_wbs';
@@ -31,6 +32,7 @@ enum StatusLaporan: string implements HasLabel
             self::Terverifikasi => 'Terverifikasi',
             self::Diproses => 'Diproses',
             self::MenungguKonfirmasi => 'Menunggu Konfirmasi',
+            self::MenungguInfoPelapor => 'Menunggu Info Pelapor',
             self::Selesai => 'Selesai',
             self::Ditolak => 'Ditolak',
             self::DipindahKeWbs => 'Dipindah ke WBS',
@@ -50,7 +52,11 @@ enum StatusLaporan: string implements HasLabel
      */
     public function labelUntukPelapor(): string
     {
-        return $this === self::DipindahKeWbs ? 'Dialihkan ke tim khusus' : $this->getLabel();
+        return match ($this) {
+            self::DipindahKeWbs => 'Dialihkan ke tim khusus',
+            self::MenungguInfoPelapor => 'Menunggu jawaban Anda',
+            default => $this->getLabel(),
+        };
     }
 
     /**
@@ -69,6 +75,8 @@ enum StatusLaporan: string implements HasLabel
             self::MenungguKonfirmasi => 'Unit sudah menindaklanjuti pengaduan Anda. Mohon buka halaman Lacak Laporan untuk '
                 .'mengonfirmasi atau menolak hasilnya dalam '.config('sigap.pengaduan.hari_konfirmasi').' hari. Tanpa tanggapan, '
                 .'pengaduan dianggap selesai.',
+            self::MenungguInfoPelapor => 'Petugas membutuhkan keterangan tambahan dari Anda. Buka halaman Lacak Laporan, baca pesan '
+                .'petugas, lalu balas. Penanganan dilanjutkan setelah Anda membalas.',
             self::Selesai => 'Penanganan pengaduan Anda sudah selesai. Terima kasih atas laporan Anda.',
             self::Ditolak => 'Pengaduan Anda tidak dapat ditindaklanjuti.',
             self::DipindahKeWbs => 'Pengaduan Anda perlu ditangani tim khusus yayasan secara rahasia. Tim tersebut akan menghubungi Anda '
@@ -108,6 +116,7 @@ enum StatusLaporan: string implements HasLabel
             self::Terverifikasi,
             self::Diproses,
             self::MenungguKonfirmasi,
+            self::MenungguInfoPelapor,
             self::Ditolak,
             self::DipindahKeWbs => $jenis === JenisLaporan::Pengaduan,
 

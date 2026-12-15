@@ -12,6 +12,7 @@ use App\Http\Requests\StorePengaduanRequest;
 use App\Models\Kategori;
 use App\Models\Lampiran;
 use App\Models\Laporan;
+use App\Models\Pengaturan;
 use App\Models\TautanBukti;
 use App\Models\Unit;
 use App\Services\Lampiran\PelampirUnggahan;
@@ -35,8 +36,7 @@ class PengaduanController extends Controller
             // Unit khusus WBS (mis. PT Vidatra Jaya Makmur) tidak tampil di Pengaduan (revisi 20-11).
             'unit' => Unit::query()->untukPengaduan()->where('aktif', true)->orderBy('id')->get(['id', 'nama', 'kontak_darurat']),
             'kategori' => Kategori::query()
-                ->where('jenis', JenisLaporan::Pengaduan)
-                ->orderBy('nama')
+                ->dipilih(JenisLaporan::Pengaduan)
                 ->get(['id', 'nama', 'sla_tanggapan_hari', 'sla_hari']),
             'kontakDaruratCadangan' => Unit::KONTAK_DARURAT_CADANGAN,
             'maksKronologi' => StorePengaduanRequest::MAKS_KRONOLOGI,
@@ -56,6 +56,7 @@ class PengaduanController extends Controller
                     ->all(),
             ],
             'maksTautan' => TautanBukti::MAKS,
+            'kontakBantuan' => Pengaturan::kontakBantuan(),
         ]);
     }
 
@@ -78,6 +79,8 @@ class PengaduanController extends Controller
                 'lokasi' => $data['lokasi'] ?? null,
                 'jabatan_pihak_dikeluhkan' => $data['jabatan_pihak_dikeluhkan'] ?? null,
                 'status' => StatusLaporan::Diterima,
+                // SLA kategori saat ini; perubahan SLA di Pengaturan kemudian tidak menggeser batas ini.
+                'batas_waktu' => Kategori::query()->findOrFail($data['kategori_id'])->batasSelesai(now()),
             ]);
 
             $laporan->identitasPelapor()->create([

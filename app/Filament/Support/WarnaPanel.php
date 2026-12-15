@@ -88,7 +88,7 @@ class WarnaPanel
             StatusLaporan::Diterima => 'status-diterima',
             StatusLaporan::Terverifikasi, StatusLaporan::Ditelaah => 'status-ditelaah',
             StatusLaporan::Diproses, StatusLaporan::Diinvestigasi, StatusLaporan::DiinvestigasiDiperpanjang => 'status-diproses',
-            StatusLaporan::MenungguKonfirmasi => 'status-menunggu',
+            StatusLaporan::MenungguKonfirmasi, StatusLaporan::MenungguInfoPelapor => 'status-menunggu',
             StatusLaporan::Selesai => 'status-selesai',
             StatusLaporan::Ditolak => 'status-ditolak',
             StatusLaporan::DipindahKeWbs => 'status-dipindah',

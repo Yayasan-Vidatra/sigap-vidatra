@@ -62,6 +62,10 @@ enum AksiAudit: string implements HasLabel
     case MengirimTautanKataSandi = 'mengirim_tautan_kata_sandi';
     case MengaturKataSandiLewatTautan = 'mengatur_kata_sandi_lewat_tautan';
     case MengubahKataSandi = 'mengubah_kata_sandi';
+    case MemintaInfoPelapor = 'meminta_info_pelapor';
+    case MenggabungkanPengaduan = 'menggabungkan_pengaduan';
+    case MengubahLabelPengaduan = 'mengubah_label_pengaduan';
+    case MengirimPengingatTenggatBesok = 'mengirim_pengingat_tenggat_besok';
 
     public function getLabel(): string
     {
@@ -119,6 +123,10 @@ enum AksiAudit: string implements HasLabel
             self::MengirimTautanKataSandi => 'Mengirim tautan buat kata sandi',
             self::MengaturKataSandiLewatTautan => 'Membuat kata sandi lewat tautan',
             self::MengubahKataSandi => 'Mengubah kata sandi sendiri',
+            self::MemintaInfoPelapor => 'Meminta info pelapor (SLA dijeda)',
+            self::MenggabungkanPengaduan => 'Menggabungkan pengaduan ganda',
+            self::MengubahLabelPengaduan => 'Mengubah label pengaduan',
+            self::MengirimPengingatTenggatBesok => 'Mengirim pengingat tenggat besok',
         };
     }
 }

@@ -33,6 +33,15 @@ class Pengaturan extends Model
 
     public const WBS_SALURAN_SURAT = 'wbs.saluran_surat';
 
+    /** Kontak bantuan formulir (revisi 20-11): tampil di Formulir Pengaduan dan halaman WBS. */
+    public const BANTUAN_NAMA = 'bantuan.nama';
+
+    public const BANTUAN_WA = 'bantuan.wa';
+
+    public const BANTUAN_SUREL = 'bantuan.surel';
+
+    public const BANTUAN_JAM = 'bantuan.jam_layanan';
+
     /** Tanya jawab H-08 (/faq): JSON daftar {pertanyaan, jawaban}. */
     public const PUBLIK_FAQ = 'publik.faq';
 
@@ -47,6 +56,29 @@ class Pengaturan extends Model
         $nilai = self::query()->where('kunci', $kunci)->value('nilai');
 
         return is_string($nilai) && trim($nilai) !== '' ? trim($nilai) : null;
+    }
+
+    /**
+     * Kontak bantuan formulir untuk halaman publik, atau null bila belum diisi. Nomor WhatsApp diubah ke tautan wa.me
+     * (awalan 0 menjadi 62); tidak ada widget atau skrip pihak ketiga.
+     *
+     * @return array{nama: string|null, wa: string|null, tautanWa: string|null, surel: string|null, jam: string|null}|null
+     */
+    public static function kontakBantuan(): ?array
+    {
+        $wa = self::nilai(self::BANTUAN_WA);
+        $angka = preg_replace('/\D/', '', (string) $wa);
+        $angka = str_starts_with($angka, '0') ? '62'.substr($angka, 1) : $angka;
+
+        $kontak = [
+            'nama' => self::nilai(self::BANTUAN_NAMA),
+            'wa' => $wa,
+            'tautanWa' => $angka !== '' ? 'https://wa.me/'.$angka : null,
+            'surel' => self::nilai(self::BANTUAN_SUREL),
+            'jam' => self::nilai(self::BANTUAN_JAM),
+        ];
+
+        return $kontak['wa'] === null && $kontak['surel'] === null ? null : $kontak;
     }
 
     /**

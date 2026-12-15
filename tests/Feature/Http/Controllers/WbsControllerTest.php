@@ -115,7 +115,7 @@ class WbsControllerTest extends TestCase
             ->assertJsonPath('kontakDarurat', [['unit' => 'SMA YPVDP', 'kontak' => '0812-1111-2222']])
             ->assertJsonPath('jumlahUnitSekolah', 1)
             ->assertJsonPath('kontakDaruratCadangan', 'Segera hubungi wali kelas atau kantor sekolah.')
-            ->assertJsonPath('targetTelaah', (int) config('sigap.wbs.telaah_hari_kerja'))
+            ->assertJsonPath('targetTelaah', 5)
             ->assertJsonPath('maksTautan', 5);
         $this->assertNotContains('tidak_tahu', array_column($response->json('kedudukan'), 'value'));
         $this->assertNotNull(TokenFormulirWbs::nonce($response->json('token')));

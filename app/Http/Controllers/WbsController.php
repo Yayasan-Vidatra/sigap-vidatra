@@ -6,6 +6,7 @@ use App\Enums\JenisBerkas;
 use App\Enums\JenisLaporan;
 use App\Enums\KedudukanTerlapor;
 use App\Enums\SumberLaporan;
+use App\Enums\TahapWbs;
 use App\Http\Requests\StoreWbsRequest;
 use App\Models\Kategori;
 use App\Models\Lampiran;
@@ -50,6 +51,7 @@ class WbsController extends Controller
                 'telepon' => Pengaturan::nilai(Pengaturan::WBS_SALURAN_TELEPON),
                 'surat' => Pengaturan::nilai(Pengaturan::WBS_SALURAN_SURAT),
             ],
+            'kontakBantuan' => Pengaturan::kontakBantuan(),
         ]);
     }
 
@@ -82,7 +84,7 @@ class WbsController extends Controller
             'token' => TokenFormulirWbs::terbitkan(),
             'masaTokenMenit' => TokenFormulirWbs::masaMenit(),
             'unit' => Unit::query()->where('aktif', true)->orderBy('id')->get(['id', 'nama']),
-            'kategori' => Kategori::query()->where('jenis', JenisLaporan::Wbs)->orderBy('id')->get(['id', 'nama']),
+            'kategori' => Kategori::query()->dipilih(JenisLaporan::Wbs)->get(['id', 'nama']),
             'kedudukan' => collect(KedudukanTerlapor::pilihanFormulir())
                 ->map(fn (KedudukanTerlapor $kedudukan): array => ['value' => $kedudukan->value, 'label' => $kedudukan->getLabel()])
                 ->all(),
@@ -97,11 +99,12 @@ class WbsController extends Controller
                 ->all(),
             'jumlahUnitSekolah' => Unit::query()->untukPengaduan()->where('aktif', true)->count(),
             'kontakDaruratCadangan' => Unit::KONTAK_DARURAT_CADANGAN,
-            'targetTelaah' => (int) config('sigap.wbs.telaah_hari_kerja'),
+            'targetTelaah' => TahapWbs::Telaah->hariKerja(),
             'kataKunciKekerasan' => config('sigap.wbs.kata_kunci_kekerasan'),
             'maksTerlapor' => (int) config('sigap.wbs.maks_terlapor'),
             'aturanLampiran' => self::aturanLampiran(),
             'maksTautan' => TautanBukti::MAKS,
+            'kontakBantuan' => Pengaturan::kontakBantuan(),
         ]);
     }
 

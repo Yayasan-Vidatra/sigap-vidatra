@@ -9,6 +9,7 @@ use App\Filament\Support\TabelPanel;
 use App\Filament\Support\WarnaPanel;
 use App\Models\Laporan;
 use App\Models\User;
+use App\Services\Pengaduan\PesanLaporan;
 use App\Services\Rekap\RekapLaporan;
 use App\Services\WaktuLokal;
 use Filament\Facades\Filament;
@@ -22,7 +23,8 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
- * Daftar Kotak Masuk Pengaduan dengan filter status, unit, kategori, prioritas, lewat batas waktu, dan tanggal masuk,
+ * Daftar Kotak Masuk Pengaduan dengan filter status, unit, kategori, label, prioritas, lewat batas waktu, pengaduan
+ * yang 14 hari kerja belum dibalas pelapor, dan tanggal masuk,
  * serta pencarian kode lacak dan judul (F-07). Judul pengaduan tidak dienkripsi, sehingga bisa dicari. Semua filter
  * hanya mempersempit query PengaduanResource::getEloquentQuery() (scope kotakMasukPengaduan).
  */
@@ -55,7 +57,15 @@ class PengaduanTable
                     ->badge()
                     ->wrap()
                     ->color(fn (StatusLaporan $state): string => self::warnaStatus($state))
+                    ->description(fn (Laporan $record): ?string => PesanLaporan::jedaTerlaluLama($record) ? 'Belum dibalas 14 hari kerja' : null)
                     ->width('176px'),
+                TextColumn::make('label.nama')
+                    ->label('Label')
+                    ->badge()
+                    ->color('gray')
+                    ->placeholder('–')
+                    ->wrap()
+                    ->width('140px'),
                 TextColumn::make('prioritas')
                     ->label('Prioritas')
                     ->placeholder('–')
@@ -91,7 +101,8 @@ class PengaduanTable
                     ->hidden(fn (): bool => self::penggunaAdminSekolah()),
                 SelectFilter::make('kategori_id')
                     ->label('Kategori')
-                    ->relationship('kategori', 'nama', fn (Builder $query) => $query->where('jenis', JenisLaporan::Pengaduan->value)),
+                    ->relationship('kategori', 'nama', fn (Builder $query) => $query->where('jenis', JenisLaporan::Pengaduan->value)->urutTampil()),
+                self::filterLabel(),
                 SelectFilter::make('prioritas')
                     ->label('Prioritas')
                     ->options(Prioritas::class),
@@ -99,6 +110,12 @@ class PengaduanTable
                     ->label('Lewat batas waktu')
                     ->toggle()
                     ->query(fn (Builder $query): Builder => self::lewatBatasQuery($query)),
+                Filter::make('jeda_lama')
+                    ->label('Belum dibalas pelapor 14 hari kerja')
+                    ->toggle()
+                    ->query(fn (Builder $query): Builder => $query
+                        ->where('status', StatusLaporan::MenungguInfoPelapor->value)
+                        ->where('jeda_sejak', '<=', PesanLaporan::batasTandaJeda())),
                 Filter::make('dibuat_pada')
                     ->label('Tanggal masuk')
                     ->schema([
@@ -142,6 +159,18 @@ class PengaduanTable
         return $query
             ->whereIn('status', array_map(fn (StatusLaporan $status): string => $status->value, RekapLaporan::STATUS_PENGADUAN_BERJALAN))
             ->where('batas_waktu', '<', now());
+    }
+
+    /**
+     * Filter label, dipakai juga di Pengaduan Unit (PIC hanya memfilter, tidak mengubah label).
+     */
+    public static function filterLabel(): SelectFilter
+    {
+        return SelectFilter::make('label')
+            ->label('Label')
+            ->relationship('label', 'nama')
+            ->multiple()
+            ->preload();
     }
 
     public static function warnaStatus(StatusLaporan $status): string

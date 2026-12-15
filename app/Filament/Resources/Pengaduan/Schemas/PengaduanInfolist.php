@@ -36,7 +36,7 @@ class PengaduanInfolist
      */
     public const RELASI = [
         'unit', 'kategori', 'lampiranPelapor', 'buktiPenyelesaian', 'disposisi.unit', 'disposisi.pic', 'riwayatStatus.oleh',
-        'pesan.pengirimPetugas', 'pesan.lampiran', 'tautanBukti',
+        'pesan.pengirimPetugas', 'pesan.lampiran', 'tautanBukti', 'label',
     ];
 
     public static function configure(Schema $schema): Schema
@@ -74,8 +74,9 @@ class PengaduanInfolist
                 TextEntry::make('batas_waktu')
                     ->label('Batas waktu selesai')
                     ->date('d M Y')
-                    ->placeholder('Dihitung saat disposisi')
+                    ->placeholder('-')
                     ->color(fn (Laporan $record): ?string => PengaduanTable::lewatBatas($record) ? 'danger' : null),
+                TextEntry::make('label.nama')->label('Label')->badge()->color('gray')->placeholder('Tanpa label'),
             ]);
     }
 

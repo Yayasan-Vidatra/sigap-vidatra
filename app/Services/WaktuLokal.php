@@ -45,6 +45,24 @@ class WaktuLokal
     }
 
     /**
+     * Jumlah hari kerja yang terlewati dari $dari sampai $sampai menurut tanggal WITA: setiap Senin–Jumat sesudah
+     * tanggal $dari sampai dengan tanggal $sampai. Jeda Jumat sampai Senin = 1; jeda yang berakhir di hari yang sama = 0.
+     */
+    public static function selisihHariKerja(CarbonInterface $dari, CarbonInterface $sampai): int
+    {
+        $hari = self::keLokal($dari)->startOfDay();
+        $akhir = self::keLokal($sampai)->startOfDay();
+        $jumlah = 0;
+
+        while ($hari->lessThan($akhir)) {
+            $hari = $hari->addDay();
+            $jumlah += $hari->isWeekday() ? 1 : 0;
+        }
+
+        return $jumlah;
+    }
+
+    /**
      * Waktu yang diisi pelapor atau petugas tanpa zona (mis. "2026-11-18T07:46" dari isian datetime-local)
      * dibaca sebagai WITA, lalu diubah ke zona waktu aplikasi untuk disimpan.
      */

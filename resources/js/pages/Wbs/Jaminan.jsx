@@ -1,5 +1,6 @@
 import { Head, useHttp } from '@inertiajs/react';
 import { useState } from 'react';
+import KontakBantuan from '../../components/KontakBantuan';
 import PenampilBerkas from '../../components/PenampilBerkas';
 import PublicLayout from '../../layouts/PublicLayout';
 import Formulir from './Formulir';
@@ -99,7 +100,7 @@ function SaluranAlternatif({ saluran }) {
     );
 }
 
-export default function Jaminan({ berkasJaminan, saluran }) {
+export default function Jaminan({ berkasJaminan, saluran, kontakBantuan = null }) {
     const buka = useHttp({});
     const [galat, setGalat] = useState(null);
     const [formulir, setFormulir] = useState(null);
@@ -148,6 +149,8 @@ export default function Jaminan({ berkasJaminan, saluran }) {
                 </section>
 
                 <SaluranAlternatif saluran={saluran} />
+
+                <KontakBantuan kontak={kontakBantuan} />
 
                 {galat && (
                     <p role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm font-medium text-rose-800">

@@ -1,6 +1,7 @@
 import { Head, Link, useForm } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 import Altcha from '../../components/Altcha';
+import KontakBantuan from '../../components/KontakBantuan';
 import TautanDrive from '../../components/TautanDrive';
 import UnggahLampiran from '../../components/UnggahLampiran';
 import PublicLayout, { Bagian, JudulHalaman, Kolom, Tombol, gayaIsian } from '../../layouts/PublicLayout';
@@ -142,7 +143,7 @@ function PilihanJenisPelapor({ jenisPelapor, nilai, onChange, galat }) {
     );
 }
 
-function Samping({ unitDipilih, kategoriDipilih, unit, kategori, kontakDaruratCadangan }) {
+function Samping({ unitDipilih, kategoriDipilih, unit, kategori, kontakDaruratCadangan, kontakBantuan }) {
     const tanggapan = kategoriDipilih ? `${kategoriDipilih.sla_tanggapan_hari}` : rentang(kategori.map((item) => item.sla_tanggapan_hari));
     const kontak = unitDipilih ? (unitDipilih.kontak_darurat ? [unitDipilih] : []) : unit.filter((item) => item.kontak_darurat);
 
@@ -170,6 +171,7 @@ function Samping({ unitDipilih, kategoriDipilih, unit, kategori, kontakDaruratCa
                     </p>
                 )}
             </div>
+            <KontakBantuan kontak={kontakBantuan} />
         </aside>
     );
 }
@@ -178,7 +180,7 @@ function Samping({ unitDipilih, kategoriDipilih, unit, kategori, kontakDaruratCa
  * H-02 Formulir Pengaduan (US-02, US-03, US-04). Target waktu dan kontak darurat dari props (SLA kategori dan
  * Pengaturan), berubah mengikuti unit dan kategori yang dipilih.
  */
-export default function Formulir({ unit, kategori, jenisPelapor, aturanLampiran, maksKronologi, kontakDaruratCadangan, maksTautan = 5 }) {
+export default function Formulir({ unit, kategori, jenisPelapor, aturanLampiran, maksKronologi, kontakDaruratCadangan, maksTautan = 5, kontakBantuan = null }) {
     const [sedangMengunggah, setSedangMengunggah] = useState(false);
     const form = useForm(isianAwal);
     const { data, setData, errors, processing } = form;
@@ -438,7 +440,7 @@ export default function Formulir({ unit, kategori, jenisPelapor, aturanLampiran,
                     </div>
                 </form>
 
-                <Samping unitDipilih={unitDipilih} kategoriDipilih={kategoriDipilih} unit={unit} kategori={kategori} kontakDaruratCadangan={kontakDaruratCadangan} />
+                <Samping unitDipilih={unitDipilih} kategoriDipilih={kategoriDipilih} unit={unit} kategori={kategori} kontakDaruratCadangan={kontakDaruratCadangan} kontakBantuan={kontakBantuan} />
             </div>
         </PublicLayout>
     );

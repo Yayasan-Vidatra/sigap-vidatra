@@ -16,9 +16,7 @@ return [
     */
 
     'wbs' => [
-        'telaah_hari_kerja' => 5,
-        'investigasi_hari_kerja' => 30,
-        'perpanjangan_hari_kerja' => 30,
+        // Tenggat telaah, investigasi, dan perpanjangan ada di Pengaturan > Tenggat WBS (App\Enums\TahapWbs).
         // Token formulir pengganti CSRF di jalur /wbs* tanpa sesi; halaman formulir memperbaruinya berkala.
         'masa_token_formulir_menit' => 30,
         // Pembatas laju jalur WBS tanpa IP: penghitung global, ditambah per token formulir untuk unggahan.
