@@ -25,6 +25,11 @@ class LogAuditsTable
     {
         $table = $table
             ->columns([
+                // ID dicocokkan dengan "ID log audit" di properti berkas ekspor (Panduan panel).
+                TextColumn::make('id')
+                    ->label('ID')
+                    ->searchable()
+                    ->width('72px'),
                 TextColumn::make('waktu')
                     ->label('Waktu')
                     ->dateTime('d M Y H:i:s')->suffix(' '.WaktuLokal::label())

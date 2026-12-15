@@ -21,7 +21,7 @@ use OpenSpout\Writer\XLSX\Writer;
  */
 class EksporRekap
 {
-    public function __construct(private RekapLaporan $rekap) {}
+    public function __construct(private RekapLaporan $rekap, private IndikatorLaporan $indikator) {}
 
     /**
      * @param  array{dari: string, sampai: string, unit_id?: int|string|null, kategori_id?: int|string|null, tahun_wbs?: int|string|null}  $filter
@@ -76,7 +76,12 @@ class EksporRekap
     public function pdf(User $user, array $filter): string
     {
         $data = $this->data($user, $filter);
-        $isi = Pdf::loadView('pdf.rekap', [...$data, 'minimal' => RekapLaporan::MINIMAL_WBS])->setPaper('a4', 'landscape')->output();
+        $dompdf = Pdf::loadView('pdf.rekap', [...$data, 'rekap' => $data, 'minimal' => RekapLaporan::MINIMAL_WBS, 'pencetak' => $user->name])
+            ->setPaper('a4', 'portrait')
+            ->getDomPDF();
+        $dompdf->render();
+        $dompdf->getCanvas()->page_text(500, 810, 'Halaman {PAGE_NUM} dari {PAGE_COUNT}', $dompdf->getFontMetrics()->getFont('DejaVu Sans'), 8, [0.39, 0.45, 0.55]);
+        $isi = (string) $dompdf->output();
         $this->catat($user, 'pdf', $data);
 
         return $isi;
@@ -89,7 +94,7 @@ class EksporRekap
 
     /**
      * @param  array{dari: string, sampai: string, unit_id?: int|string|null, kategori_id?: int|string|null, tahun_wbs?: int|string|null}  $filter
-     * @return array{filter: array{dari: string, sampai: string, unit_id: int|null, kategori_id: int|null}, periode: string, unit: string, kategori: string, pengaduan: list<array<string, mixed>>, wbs: list<array{kategori: string, triwulan: array<int, int|null>}>|null, tahun_wbs: int, dibuat: string}
+     * @return array{filter: array{dari: string, sampai: string, unit_id: int|null, kategori_id: int|null}, periode: string, unit: string, kategori: string, pengaduan: list<array<string, mixed>>, wbs: list<array{kategori: string, triwulan: array<int, int|null>}>|null, tahun_wbs: int, indikator: array{pengaduan: array<string, mixed>|null, wbs: array<string, mixed>|null}, dibuat: string}
      *
      * @throws AuthorizationException
      * @throws ValidationException
@@ -101,6 +106,11 @@ class EksporRekap
         }
 
         $filter = self::periksaFilter($filter);
+
+        // Unit di luar pilihan peran ini (mis. PIC memilih unit lain lewat permintaan buatan) diabaikan; scope tetap membatasi.
+        if ($filter['unit_id'] !== null && ! array_key_exists($filter['unit_id'], RekapLaporan::pilihanUnit($user))) {
+            $filter['unit_id'] = null;
+        }
         $tahunWbs = (int) ($filter['tahun_wbs'] ?? CarbonImmutable::parse($filter['sampai'])->year);
 
         return [
@@ -111,6 +121,7 @@ class EksporRekap
             'pengaduan' => $this->rekap->rekapPengaduan($user, $filter),
             'wbs' => RekapLaporan::bolehRekapWbs($user) ? $this->rekap->wbsPerKategoriPerTriwulan($user, $tahunWbs) : null,
             'tahun_wbs' => $tahunWbs,
+            'indikator' => $this->indikator->hitung($user, [...$filter, 'tahun_wbs' => $tahunWbs]),
             'dibuat' => WaktuLokal::tampilkan(now()),
         ];
     }
@@ -123,6 +134,7 @@ class EksporRekap
      */
     public static function periksaFilter(array $filter): array
     {
+        $filter = [...$filter, ...self::rentangPeriode($filter)];
         $tanggal = fn (mixed $nilai): ?string => is_string($nilai) && preg_match('/^\d{4}-\d{2}-\d{2}/', $nilai) === 1
             && ($waktu = CarbonImmutable::createFromFormat('!Y-m-d', substr($nilai, 0, 10))) !== false
                 ? $waktu->format('Y-m-d')
@@ -144,6 +156,38 @@ class EksporRekap
             'kategori_id' => $angka($filter['kategori_id'] ?? null),
             'tahun_wbs' => $angka($filter['tahun_wbs'] ?? null),
         ];
+    }
+
+    /**
+     * Pilihan periode di halaman Laporan (bulan, triwulan, tahun, atau rentang tanggal) diubah menjadi tanggal awal dan
+     * akhir. Tahun WBS mengikuti tahun yang dipilih. Rentang tanggal memakai isian dari/sampai apa adanya.
+     *
+     * @param  array<string, mixed>  $filter
+     * @return array<string, mixed>
+     */
+    public static function rentangPeriode(array $filter): array
+    {
+        $jenis = $filter['periode'] ?? null;
+        $tahun = filled($filter['tahun'] ?? null) && ctype_digit((string) $filter['tahun']) ? (int) $filter['tahun'] : null;
+
+        if (! in_array($jenis, ['bulan', 'triwulan', 'tahun'], true) || $tahun === null) {
+            return [];
+        }
+
+        $bulan = (int) ($filter['bulan'] ?? 1);
+        $triwulan = (int) ($filter['triwulan'] ?? 1);
+        $awal = match ($jenis) {
+            'bulan' => CarbonImmutable::create($tahun, min(max($bulan, 1), 12)),
+            'triwulan' => CarbonImmutable::create($tahun, (min(max($triwulan, 1), 4) - 1) * 3 + 1),
+            'tahun' => CarbonImmutable::create($tahun),
+        };
+        $akhir = match ($jenis) {
+            'bulan' => $awal->endOfMonth(),
+            'triwulan' => $awal->addMonths(2)->endOfMonth(),
+            'tahun' => $awal->endOfYear(),
+        };
+
+        return ['dari' => $awal->format('Y-m-d'), 'sampai' => $akhir->format('Y-m-d'), 'tahun_wbs' => $tahun];
     }
 
     /**

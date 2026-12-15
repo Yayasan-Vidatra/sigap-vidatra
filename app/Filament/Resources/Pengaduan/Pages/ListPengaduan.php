@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Pengaduan\Pages;
 use App\Enums\StatusLaporan;
 use App\Filament\Concerns\MenampilkanTombolStatus;
 use App\Filament\Resources\Pengaduan\PengaduanResource;
+use App\Filament\Support\AksiEksporExcel;
 use Filament\Resources\Pages\ListRecords;
 
 class ListPengaduan extends ListRecords
@@ -21,6 +22,11 @@ class ListPengaduan extends ListRecords
     public function getSubheading(): ?string
     {
         return 'Pengaduan yang menjadi bagian Anda. Klik baris untuk membuka.';
+    }
+
+    protected function getHeaderActions(): array
+    {
+        return [AksiEksporExcel::make('pengaduan')];
     }
 
     /**

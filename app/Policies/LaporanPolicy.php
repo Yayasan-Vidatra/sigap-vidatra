@@ -153,6 +153,30 @@ class LaporanPolicy
         return AksesWbs::penerimaHasil($user, $laporan, denganTembusan: false);
     }
 
+    /**
+     * Ekspor Excel baris data (US-23, F-14, log deviasi 2026-11-20): hanya dari tabel yang boleh dibuka peran itu.
+     * Super Admin tidak pernah boleh mengekspor WBS, karena tidak termasuk peran Ruang Kerja WBS maupun Hasil WBS.
+     */
+    public function eksporTabel(User $user, string $tabel): bool
+    {
+        return match ($tabel) {
+            'pengaduan' => $this->lihatKotakMasukPengaduan($user),
+            'pengaduan-unit' => $this->lihatPengaduanUnit($user),
+            'wbs' => $this->lihatRuangKerjaWbs($user),
+            'hasil-wbs' => $this->lihatHasilWbs($user),
+            default => false,
+        } && $user->peran !== Peran::SuperAdmin;
+    }
+
+    /**
+     * Dasbor kinerja per PIC di halaman Laporan (H-18, log deviasi 2026-11-20): hanya Ketua Tim WBS (SPI), Ketua Umum,
+     * dan Dewan Pengawas.
+     */
+    public function lihatKinerjaPic(User $user): bool
+    {
+        return in_array($user->peran, [Peran::KetuaTimWbs, Peran::KetuaUmum, Peran::DewanPengawas], true);
+    }
+
     public function viewAny(User $user): bool
     {
         return false;

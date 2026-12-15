@@ -66,6 +66,7 @@ enum AksiAudit: string implements HasLabel
     case MenggabungkanPengaduan = 'menggabungkan_pengaduan';
     case MengubahLabelPengaduan = 'mengubah_label_pengaduan';
     case MengirimPengingatTenggatBesok = 'mengirim_pengingat_tenggat_besok';
+    case MengeksporTabel = 'mengekspor_tabel';
 
     public function getLabel(): string
     {
@@ -127,6 +128,7 @@ enum AksiAudit: string implements HasLabel
             self::MenggabungkanPengaduan => 'Menggabungkan pengaduan ganda',
             self::MengubahLabelPengaduan => 'Mengubah label pengaduan',
             self::MengirimPengingatTenggatBesok => 'Mengirim pengingat tenggat besok',
+            self::MengeksporTabel => 'Mengekspor tabel ke Excel',
         };
     }
 }
