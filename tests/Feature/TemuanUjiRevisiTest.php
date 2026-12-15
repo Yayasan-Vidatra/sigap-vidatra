@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\Peran;
 use App\Enums\StatusLaporan;
+use App\Enums\TujuanPengalihan;
 use App\Filament\Resources\Pengaduan\Pages\ListPengaduan;
 use App\Filament\Resources\Pengaduan\Pages\ViewPengaduan;
 use App\Filament\Resources\Pengaduan\Tables\PengaduanTable;
@@ -11,6 +12,7 @@ use App\Http\Controllers\LacakController;
 use App\Models\Kategori;
 use App\Models\Label;
 use App\Models\Laporan;
+use App\Models\Pengalihan;
 use App\Models\Pengaturan;
 use App\Models\Unit;
 use App\Models\User;
@@ -95,13 +97,16 @@ class TemuanUjiRevisiTest extends TestCase
         $this->assertSame('Bagikan akses ke surel petugas spi@vidatra.sch.id, bukan "siapa saja yang memiliki tautan".', LacakController::dataDetail($wbs)['berbagiDrive']);
     }
 
-    public function test_one_late_rule_is_shared_by_dashboard_inbox_export_and_report(): void
+    public function test_one_late_rule_is_shared_by_dashboard_inbox_export_and_report_and_skips_referrals(): void
     {
         $lewat = '2026-12-10 15:59:59';
         $this->pengaduan(['kode_lacak' => 'PGD-DITERIMA', 'status' => StatusLaporan::Diterima, 'batas_waktu' => $lewat]);
         $this->pengaduan(['kode_lacak' => 'PGD-DIPROSES', 'status' => StatusLaporan::Diproses, 'batas_waktu' => $lewat]);
         $this->pengaduan(['kode_lacak' => 'PGD-JEDA', 'status' => StatusLaporan::MenungguInfoPelapor, 'status_sebelum_jeda' => StatusLaporan::Diproses, 'jeda_sejak' => now(), 'batas_waktu' => $lewat]);
         $this->pengaduan(['kode_lacak' => 'PGD-DITOLAK', 'status' => StatusLaporan::Ditolak, 'batas_waktu' => $lewat]);
+        $this->pengaduan(['kode_lacak' => 'PGD-KE-SEKOLAH', 'status' => StatusLaporan::DialihkanKeSekolah, 'batas_waktu' => $lewat]);
+        $keEtik = $this->pengaduan(['kode_lacak' => 'PGD-KE-ETIK', 'status' => StatusLaporan::DialihkanKeKomiteEtik, 'batas_waktu' => $lewat]);
+        Pengalihan::factory()->for($keEtik)->create(['tujuan' => TujuanPengalihan::KomiteEtik, 'diterima_pada' => '2026-12-01 02:00:00', 'catatan_tindak_lanjut' => 'Sudah ditindaklanjuti.']);
         $this->pengaduan(['kode_lacak' => 'PGD-BELUM', 'status' => StatusLaporan::Diproses, 'batas_waktu' => '2026-12-30 15:59:59']);
         $telat = $this->pengaduan(['kode_lacak' => 'PGD-SELESAI-TELAT', 'status' => StatusLaporan::Selesai, 'batas_waktu' => $lewat]);
         $this->riwayat($telat, StatusLaporan::Diproses, StatusLaporan::Selesai, '2026-12-11 02:00:00');
@@ -122,7 +127,8 @@ class TemuanUjiRevisiTest extends TestCase
         $ekspor = $this->bacaEkspor($admin);
         $ketepatan = array_column(array_map(fn (array $baris): array => [$baris[0], $baris[11]], $ekspor['baris']), 1, 0);
         $this->assertSame([
-            'PGD-DITERIMA' => 'Terlambat', 'PGD-DIPROSES' => 'Terlambat', 'PGD-JEDA' => '', 'PGD-DITOLAK' => '', 'PGD-BELUM' => '',
+            'PGD-DITERIMA' => 'Terlambat', 'PGD-DIPROSES' => 'Terlambat', 'PGD-JEDA' => '', 'PGD-DITOLAK' => '',
+            'PGD-KE-SEKOLAH' => '', 'PGD-KE-ETIK' => '', 'PGD-BELUM' => '',
             'PGD-SELESAI-TELAT' => 'Terlambat', 'PGD-SELESAI-TEPAT' => 'Tepat waktu',
         ], $ketepatan);
 

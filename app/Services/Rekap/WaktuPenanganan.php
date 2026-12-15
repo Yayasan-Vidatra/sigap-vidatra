@@ -81,16 +81,20 @@ final class WaktuPenanganan
     }
 
     /**
-     * Status pengaduan yang tidak dihitung lewat batas waktu selagi berstatus itu: sudah ditolak, sudah dipindah ke WBS
-     * (penanganannya pindah kanal), atau sedang dijeda menunggu jawaban pelapor. Selesai dinilai dari waktu selesainya.
+     * Status pengaduan yang tidak dihitung lewat batas waktu: sudah ditolak, dipindah ke WBS, atau dialihkan ke Kepala
+     * Sekolah/Komite Etik (penanganannya di luar alur SLA pengaduan; status pengalihan tetap sampai tindak lanjutnya
+     * dicatat), atau sedang dijeda menunggu jawaban pelapor. Selesai dinilai dari waktu selesainya. Log deviasi 15-12.
      *
      * @var list<StatusLaporan>
      */
-    public const STATUS_TANPA_BATAS = [StatusLaporan::Ditolak, StatusLaporan::DipindahKeWbs, StatusLaporan::MenungguInfoPelapor];
+    public const STATUS_TANPA_BATAS = [
+        StatusLaporan::Ditolak, StatusLaporan::DipindahKeWbs, StatusLaporan::DialihkanKeSekolah, StatusLaporan::DialihkanKeKomiteEtik,
+        StatusLaporan::MenungguInfoPelapor,
+    ];
 
     /**
      * Satu-satunya aturan lewat batas waktu pengaduan, dipakai Dasbor, Kotak Masuk, ekspor Excel, dan halaman Laporan:
-     * Selesai sesudah batas waktu, atau belum selesai (apa pun statusnya, kecuali STATUS_TANPA_BATAS) dan batas waktunya
+     * Selesai sesudah batas waktu, atau belum selesai (kecuali STATUS_TANPA_BATAS) dan batas waktunya
      * sudah lewat. Batas waktu sudah digeser sebanyak masa jeda saat pelapor membalas.
      */
     public static function terlambat(Laporan $laporan, ?CarbonImmutable $selesai = null, ?CarbonInterface $sekarang = null): bool
