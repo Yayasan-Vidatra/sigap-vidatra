@@ -4,12 +4,11 @@ namespace App\Http\Requests;
 
 use App\Enums\JenisLaporan;
 use App\Enums\KedudukanTerlapor;
-use App\Http\Controllers\WbsController;
 use App\Rules\AltchaSah;
 use App\Rules\UnggahanLampiranSiap;
 use App\Services\Lampiran\PenyimpanTautanBukti;
 use App\Services\WaktuLokal;
-use App\Services\Wbs\KodeAksesWbs;
+use App\Services\Wbs\PembuatLaporanWbs;
 use App\Services\Wbs\TokenFormulirWbs;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -24,8 +23,7 @@ use Illuminate\Validation\ValidationException;
  * Kontak orang tua/wali tidak diminta. Satu atau lebih terlapor (nama wajib, jabatan boleh kosong), kedudukan
  * terlapor wajib (Bagian 3.1); "Lain-lain" wajib disertai kedudukan yang ditulis pelapor, "Tidak tahu" tidak bisa
  * dipilih lagi. Tautan Google Drive hanya diterima bersama persetujuan peringatannya. PIN 6 digit disimpan sebagai
- * hash. Pengganti CSRF di jalur tanpa sesi: token akses (lolos kode akses), token formulir WBS, dan ALTCHA; token
- * formulir dan ALTCHA ditandai terpakai setelah seluruh isian sah. situs_web adalah honeypot.
+ * hash. Pengganti CSRF di jalur tanpa sesi: token formulir WBS dan ALTCHA; keduanya ditandai terpakai setelah seluruh isian sah. situs_web adalah honeypot.
  */
 class StoreWbsRequest extends FormRequest
 {
@@ -44,11 +42,6 @@ class StoreWbsRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'token_akses' => ['bail', 'required', 'string', function (string $attribute, mixed $value, Closure $fail): void {
-                if (! KodeAksesWbs::tokenSah($value)) {
-                    $fail(WbsController::PESAN_TOKEN_AKSES);
-                }
-            }],
             'token' => ['bail', 'required', 'string', function (string $attribute, mixed $value, Closure $fail): void {
                 if (TokenFormulirWbs::nonce(is_string($value) ? $value : null) === null) {
                     $fail(self::PESAN_TOKEN);
@@ -56,7 +49,7 @@ class StoreWbsRequest extends FormRequest
             }],
             'nama' => ['required', 'string', 'max:150'],
             'email' => ['required', 'email', 'max:150'],
-            'no_hp' => ['required', 'regex:/^\+?[0-9\s\-]{8,20}$/'],
+            'no_hp' => ['required', 'regex:'.PembuatLaporanWbs::POLA_NO_HP],
             'media_sosial' => ['nullable', 'string', 'max:150'],
             'kategori_id' => ['required', 'integer', Rule::exists('kategori', 'id')->where('jenis', JenisLaporan::Wbs->value)],
             'unit_id' => ['required', 'integer', Rule::exists('units', 'id')->where('aktif', true)],
@@ -121,7 +114,6 @@ class StoreWbsRequest extends FormRequest
         return [
             'required' => ':attribute wajib diisi.',
             'token.required' => self::PESAN_TOKEN,
-            'token_akses.required' => WbsController::PESAN_TOKEN_AKSES,
             'nama.required' => 'Isi nama Anda. '.self::PESAN_RAHASIA,
             'email.required' => 'Isi surel Anda. '.self::PESAN_RAHASIA,
             'no_hp.required' => 'Isi nomor HP/WhatsApp Anda. '.self::PESAN_RAHASIA,

@@ -13,17 +13,14 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia;
 use InvalidArgumentException;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
-use Tests\Concerns\MembukaKanalWbs;
-use Tests\Concerns\MemecahkanAltcha;
 use Tests\TestCase;
 
 class KontenPublikTest extends TestCase
 {
-    use MembukaKanalWbs;
-    use MemecahkanAltcha;
     use RefreshDatabase;
 
     private User $superAdmin;
@@ -60,10 +57,7 @@ class KontenPublikTest extends TestCase
         $berkas = $this->get('/wbs/jaminan-kerahasiaan');
         $berkas->assertOk();
         $this->assertStringContainsString('berkas baru', $berkas->streamedContent());
-        $kode = $this->aturKodeAkses();
-        $this->postJson('/wbs/akses', ['kode' => $kode, 'altcha' => $this->solusiAltcha()])
-            ->assertOk()
-            ->assertJsonPath('jaminan.berkasJaminan', route('wbs.jaminan.berkas'));
+        $this->get('/wbs')->assertInertia(fn (AssertableInertia $page) => $page->where('berkasJaminan', route('wbs.jaminan.berkas')));
 
         $log = LogAudit::query()->where('objek', 'pengaturan:'.Pengaturan::WBS_BERKAS_JAMINAN)->sole();
         $this->assertSame(AksiAudit::MengubahPengaturan->value, $log->aksi);

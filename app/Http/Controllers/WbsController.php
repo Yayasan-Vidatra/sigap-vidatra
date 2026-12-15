@@ -13,11 +13,9 @@ use App\Models\Laporan;
 use App\Models\Pengaturan;
 use App\Models\TautanBukti;
 use App\Models\Unit;
-use App\Rules\AltchaSah;
 use App\Services\Lampiran\PelampirUnggahan;
 use App\Services\Lampiran\PenyimpanTautanBukti;
 use App\Services\WaktuLokal;
-use App\Services\Wbs\KodeAksesWbs;
 use App\Services\Wbs\PembuatLaporanWbs;
 use App\Services\Wbs\TokenFormulirWbs;
 use App\Services\Wbs\TokenUnduhPdfWbs;
@@ -28,74 +26,29 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * Kanal WBS internal untuk pelapor: kode akses, H-03 Jaminan Kerahasiaan, H-04 Formulir WBS, dan H-05 Bukti Lapor
- * WBS (US-05, US-06, US-07; UC-02, UC-03; F-01, F-03, F-05; revisi 20-11 di log deviasi). Semua route berjalan
- * tanpa sesi, cookie, CSRF, dan IP (aturan proyek no. 5), dan diberi noindex (LindungiJalurWbs).
+ * Kanal WBS internal untuk pelapor: H-03 Jaminan Kerahasiaan, H-04 Formulir WBS, dan H-05 Bukti Lapor WBS (US-05,
+ * US-06, US-07; UC-02, UC-03; F-01, F-03, F-05; revisi 20-11 dan keputusan 11-12 di log deviasi). Semua route
+ * berjalan tanpa sesi, cookie, CSRF, dan IP (aturan proyek no. 5), dan diberi noindex (LindungiJalurWbs).
  *
- * Alur dalam satu halaman: /wbs meminta kode akses (wajib ALTCHA). Kode yang benar menghasilkan token akses
- * bertanda tangan; halaman lalu menampilkan jaminan kerahasiaan, dan "Saya mengerti" mengambil data formulir
- * dengan token itu. Token hanya ada di memori halaman, tidak di URL, sesi, atau riwayat browser. Kiriman formulir
- * dijawab JSON berisi data bukti lapor yang ditampilkan sekali.
+ * Alur dalam satu halaman: /wbs menampilkan jaminan kerahasiaan, dan "Saya mengerti" mengambil data formulir
+ * beserta token formulir bertanda tangan. Kiriman formulir (wajib token itu dan ALTCHA) dijawab JSON berisi data
+ * bukti lapor yang ditampilkan sekali.
  */
 class WbsController extends Controller
 {
-    public const PESAN_KODE_SALAH = 'Kode akses tidak sesuai.';
-
-    public const PESAN_KANAL_TUTUP = 'Kanal belum dibuka, hubungi Tim WBS.';
-
-    public const PESAN_TOKEN_AKSES = 'Masa akses formulir sudah habis. Masukkan kode akses lagi.';
-
-    public function akses(): Response
+    public function jaminan(): Response
     {
-        return Inertia::render('Wbs/Akses', [
-            'dibuka' => KodeAksesWbs::dibuka(),
-            'petunjuk' => KodeAksesWbs::petunjuk(),
-            'pesanTutup' => self::PESAN_KANAL_TUTUP,
-        ]);
-    }
-
-    /**
-     * Memeriksa kode akses. Setiap percobaan wajib ALTCHA (pengganti pembatasan per IP) dan dibatasi penghitung
-     * global (throttle:kode-akses-wbs). Kode yang salah selalu mendapat pesan umum yang sama.
-     */
-    public function periksaKode(Request $request): JsonResponse
-    {
-        if (! KodeAksesWbs::dibuka()) {
-            return response()->json(['message' => self::PESAN_KANAL_TUTUP], 423);
-        }
-
-        $data = $request->validate([
-            'kode' => ['required', 'string', 'max:100'],
-            'altcha' => ['bail', 'required', 'string', new AltchaSah],
-        ], [
-            'kode.required' => 'Masukkan kode akses.',
-            'kode.max' => self::PESAN_KODE_SALAH,
-            'altcha.required' => 'Selesaikan verifikasi "Saya bukan robot" terlebih dahulu.',
-        ]);
-
-        if (! AltchaSah::tandaiDipakai((string) $data['altcha'])) {
-            throw ValidationException::withMessages(['altcha' => 'Verifikasi "Saya bukan robot" sudah dipakai. Silakan ulangi.']);
-        }
-
-        if (! KodeAksesWbs::cocok($data['kode'])) {
-            throw ValidationException::withMessages(['kode' => self::PESAN_KODE_SALAH]);
-        }
-
-        return response()->json([
-            'tokenAkses' => KodeAksesWbs::terbitkanToken(),
-            'jaminan' => [
-                'berkasJaminan' => $this->pathBerkasJaminan() !== null ? route('wbs.jaminan.berkas') : null,
-                'saluran' => [
-                    'surel' => Pengaturan::nilai(Pengaturan::WBS_SALURAN_SUREL),
-                    'telepon' => Pengaturan::nilai(Pengaturan::WBS_SALURAN_TELEPON),
-                    'surat' => Pengaturan::nilai(Pengaturan::WBS_SALURAN_SURAT),
-                ],
+        return Inertia::render('Wbs/Jaminan', [
+            'berkasJaminan' => $this->pathBerkasJaminan() !== null ? route('wbs.jaminan.berkas') : null,
+            'saluran' => [
+                'surel' => Pengaturan::nilai(Pengaturan::WBS_SALURAN_SUREL),
+                'telepon' => Pengaturan::nilai(Pengaturan::WBS_SALURAN_TELEPON),
+                'surat' => Pengaturan::nilai(Pengaturan::WBS_SALURAN_SURAT),
             ],
         ]);
     }
@@ -113,7 +66,7 @@ class WbsController extends Controller
     }
 
     /**
-     * Alamat formulir lama (/wbs/lapor) tidak lagi membuka formulir; pelapor selalu mulai dari kode akses.
+     * Alamat formulir lama (/wbs/lapor) tidak membuka formulir; pelapor selalu mulai dari jaminan kerahasiaan.
      */
     public function create(): RedirectResponse
     {
@@ -121,17 +74,12 @@ class WbsController extends Controller
     }
 
     /**
-     * Data Formulir WBS setelah "Saya mengerti, lanjut melapor" (US-06), hanya dengan token akses yang sah.
+     * Data Formulir WBS setelah "Saya mengerti, lanjut melapor" (US-06).
      */
-    public function bukaFormulir(Request $request): JsonResponse
+    public function bukaFormulir(): JsonResponse
     {
-        if (! KodeAksesWbs::tokenSah($request->input('token_akses'))) {
-            return response()->json(['message' => self::PESAN_TOKEN_AKSES], 419);
-        }
-
         return response()->json([
             'token' => TokenFormulirWbs::terbitkan(),
-            'tokenAkses' => KodeAksesWbs::terbitkanToken(),
             'masaTokenMenit' => TokenFormulirWbs::masaMenit(),
             'unit' => Unit::query()->where('aktif', true)->orderBy('id')->get(['id', 'nama']),
             'kategori' => Kategori::query()->where('jenis', JenisLaporan::Wbs)->orderBy('id')->get(['id', 'nama']),
@@ -158,16 +106,11 @@ class WbsController extends Controller
     }
 
     /**
-     * Token formulir baru untuk halaman formulir yang masih terbuka (diminta berkala oleh browser), hanya bila token
-     * akses masih sah. Token akses ikut diperbarui agar formulir yang lama diisi tidak terputus.
+     * Token formulir baru untuk halaman formulir yang masih terbuka (diminta berkala oleh browser).
      */
-    public function token(Request $request): JsonResponse
+    public function token(): JsonResponse
     {
-        if (! KodeAksesWbs::tokenSah($request->header('X-Token-Akses'))) {
-            return response()->json(['message' => self::PESAN_TOKEN_AKSES], 419);
-        }
-
-        return response()->json(['token' => TokenFormulirWbs::terbitkan(), 'tokenAkses' => KodeAksesWbs::terbitkanToken()]);
+        return response()->json(['token' => TokenFormulirWbs::terbitkan()]);
     }
 
     /**

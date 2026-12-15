@@ -7,12 +7,14 @@ use App\Enums\KedudukanTerlapor;
 use App\Enums\Peran;
 use App\Enums\StatusLaporan;
 use App\Enums\SumberLaporan;
+use App\Exceptions\AksiWbsTidakSah;
 use App\Filament\Resources\LaporanWbs\Pages\CatatLaporanMasuk;
 use App\Mail\PemberitahuanWbs;
 use App\Models\Kategori;
 use App\Models\Laporan;
 use App\Models\Unit;
 use App\Models\User;
+use App\Services\Wbs\PembuatLaporanWbs;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Crypt;
@@ -66,7 +68,7 @@ class CatatLaporanMasukTest extends TestCase
         $this->assertTrue(Hash::check($hasil['pin'], DB::table('laporan')->value('pin_hash')));
         $this->assertSame('Isi surel: dana kegiatan dipotong tanpa kuitansi sejak Juli.', Crypt::decryptString(DB::table('laporan')->value('kronologi')));
         $this->assertSame('Bendahara Sekolah', Crypt::decryptString(DB::table('terlapor_wbs')->value('nama')));
-        $this->assertSame(0, DB::table('identitas_pelapor')->count());
+        $this->assertSame('Andi Pratama', Crypt::decryptString(DB::table('identitas_pelapor')->value('nama')));
 
         $lampiran = $laporan->lampiran()->sole();
         $this->assertSame('tangkapan-layar.png', $lampiran->nama_asli);
@@ -77,16 +79,94 @@ class CatatLaporanMasukTest extends TestCase
         $this->assertStringNotContainsString($hasil['pin'], json_encode(session()->all()));
     }
 
-    public function test_named_reporter_identity_is_stored_encrypted(): void
+    public function test_reporter_identity_is_required_and_stored_encrypted_with_optional_social_media(): void
     {
         $this->actingAs($this->ketua);
 
         Livewire::test(CatatLaporanMasuk::class)
-            ->fillForm([...$this->isian(), 'mode' => 'bernama', 'nama' => 'Andi Pratama', 'no_hp' => '0812-1111-2222'])
+            ->assertFormFieldDoesNotExist('mode')
+            ->fillForm([...$this->isian(), 'media_sosial' => '@andi.p'])
             ->call('create')
             ->assertHasNoFormErrors();
 
-        $this->assertSame('Andi Pratama', Crypt::decryptString(DB::table('identitas_pelapor')->value('nama')));
+        $identitas = DB::table('identitas_pelapor')->sole();
+        $this->assertSame('Andi Pratama', Crypt::decryptString($identitas->nama));
+        $this->assertSame('andi@example.com', Crypt::decryptString($identitas->email));
+        $this->assertSame('0812-1111-2222', Crypt::decryptString($identitas->no_hp));
+        $this->assertSame('@andi.p', Crypt::decryptString($identitas->media_sosial));
+    }
+
+    public function test_report_without_name_email_or_phone_is_refused(): void
+    {
+        $this->actingAs($this->ketua);
+
+        Livewire::test(CatatLaporanMasuk::class)
+            ->fillForm([...$this->isian(), 'nama' => '', 'email' => '', 'no_hp' => ''])
+            ->call('create')
+            ->assertHasFormErrors(['nama' => 'required', 'email' => 'required', 'no_hp' => 'required']);
+
+        $this->assertSame(0, Laporan::query()->count());
+    }
+
+    public function test_tidak_tahu_is_refused_and_lain_lain_needs_a_position(): void
+    {
+        $this->actingAs($this->ketua);
+
+        Livewire::test(CatatLaporanMasuk::class)
+            ->fillForm([...$this->isian(), 'kedudukan_terlapor' => KedudukanTerlapor::TidakTahu->value])
+            ->call('create')
+            ->assertHasFormErrors(['kedudukan_terlapor']);
+
+        Livewire::test(CatatLaporanMasuk::class)
+            ->fillForm([...$this->isian(), 'kedudukan_terlapor' => KedudukanTerlapor::LainLain->value, 'kedudukan_lain' => ''])
+            ->call('create')
+            ->assertHasFormErrors(['kedudukan_lain' => 'required']);
+
+        Livewire::test(CatatLaporanMasuk::class)
+            ->fillForm([...$this->isian(), 'kedudukan_terlapor' => KedudukanTerlapor::LainLain->value, 'kedudukan_lain' => str_repeat('a', 101)])
+            ->call('create')
+            ->assertHasFormErrors(['kedudukan_lain' => 'max']);
+
+        $this->assertSame(0, Laporan::query()->count());
+
+        Livewire::test(CatatLaporanMasuk::class)
+            ->fillForm([...$this->isian(), 'kedudukan_terlapor' => KedudukanTerlapor::LainLain->value, 'kedudukan_lain' => 'Petugas kantin'])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $this->assertSame('Petugas kantin', Crypt::decryptString(DB::table('terlapor_wbs')->value('kedudukan_lain')));
+    }
+
+    /**
+     * @return array<string, array{array<string, mixed>, string}>
+     */
+    public static function isianLaporanMasukTidakSah(): array
+    {
+        return [
+            'tanpa nama' => [['nama' => ''], 'Nama pelapor wajib diisi.'],
+            'tanpa surel' => [['email' => null], 'Surel pelapor wajib diisi.'],
+            'tanpa nomor hp' => [['no_hp' => ' '], 'Nomor HP/WhatsApp pelapor wajib diisi.'],
+            'tidak tahu' => [['kedudukan_terlapor' => KedudukanTerlapor::TidakTahu->value], 'Kedudukan terlapor yang dipilih tidak tersedia.'],
+            'lain-lain kosong' => [['kedudukan_terlapor' => KedudukanTerlapor::LainLain->value], 'Kedudukan terlapor (Lain-lain) wajib diisi.'],
+        ];
+    }
+
+    /**
+     * Aturan tidak anonim ditegakkan di service, bukan hanya di form Filament.
+     *
+     * @param  array<string, mixed>  $ubahan
+     */
+    #[DataProvider('isianLaporanMasukTidakSah')]
+    public function test_service_refuses_reports_that_break_the_rules_without_the_form(array $ubahan, string $pesan): void
+    {
+        try {
+            app(PembuatLaporanWbs::class)->catatLaporanMasuk($this->ketua, [...$this->isian(), ...$ubahan], SumberLaporan::Surel, []);
+            $this->fail('Laporan seharusnya ditolak.');
+        } catch (AksiWbsTidakSah $galat) {
+            $this->assertSame($pesan, $galat->getMessage());
+        }
+
+        $this->assertSame(0, Laporan::query()->count());
     }
 
     public function test_report_closed_to_the_ketua_is_recorded_but_not_opened_for_them(): void
@@ -145,7 +225,9 @@ class CatatLaporanMasukTest extends TestCase
     {
         return [
             'sumber' => SumberLaporan::Surel->value,
-            'mode' => 'anonim',
+            'nama' => 'Andi Pratama',
+            'email' => 'andi@example.com',
+            'no_hp' => '0812-1111-2222',
             'kategori_id' => Kategori::factory()->wbs()->create()->id,
             'unit_id' => Unit::factory()->create()->id,
             'terlapor' => [['nama' => 'Bendahara Sekolah', 'jabatan' => 'Bendahara']],

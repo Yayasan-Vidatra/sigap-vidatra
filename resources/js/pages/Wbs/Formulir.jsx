@@ -11,8 +11,7 @@ import PublicLayout, { Bagian, JudulHalaman, Kolom, Tombol, gayaIsian } from '..
  *
  * Tanpa draf: isian hanya ada di memori halaman, tidak di localStorage atau riwayat browser. Kiriman memakai
  * permintaan HTTP biasa (useHttp) ke /wbs/lapor yang berjalan tanpa sesi dan cookie; pengganti CSRF adalah
- * token akses (lolos kode akses), token formulir bertanda tangan (keduanya diperbarui berkala selama halaman
- * terbuka), dan ALTCHA. Jawaban server berisi kode lacak yang ditampilkan sekali; kode tidak pernah masuk URL.
+ * token formulir bertanda tangan (diperbarui berkala selama halaman terbuka) dan ALTCHA. Jawaban server berisi kode lacak yang ditampilkan sekali; kode tidak pernah masuk URL.
  *
  * Revisi 20-11: tidak anonim (nama, surel, HP/WA wajib; media sosial opsional), kedudukan "Lain-lain" dengan
  * isian wajib, berkas ZIP, dan tautan Google Drive.
@@ -63,24 +62,22 @@ function Centang({ id, checked, onChange, children }) {
 }
 
 /*
- * Token formulir dan token akses baru diminta berkala tanpa cookie (credentials: 'omit'), agar halaman yang lama
- * terbuka tetap bisa mengirim. Token akses dikirim di header, bukan URL.
+ * Token formulir baru diminta berkala tanpa cookie (credentials: 'omit'), agar halaman yang lama terbuka tetap
+ * bisa mengirim.
  */
-function useTokenFormulir(tokenAwal, tokenAksesAwal, masaTokenMenit) {
+function useTokenFormulir(tokenAwal, masaTokenMenit) {
     const token = useRef(tokenAwal);
-    const tokenAkses = useRef(tokenAksesAwal);
 
     async function perbarui() {
         try {
             const jawaban = await fetch('/wbs/lapor/token', {
                 credentials: 'omit',
-                headers: { Accept: 'application/json', 'X-Token-Akses': tokenAkses.current },
+                headers: { Accept: 'application/json' },
             });
 
             if (jawaban.ok) {
                 const isi = await jawaban.json();
                 token.current = isi.token;
-                tokenAkses.current = isi.tokenAkses;
             }
         } catch {
             // Koneksi terputus; dicoba lagi pada putaran berikutnya.
@@ -93,7 +90,7 @@ function useTokenFormulir(tokenAwal, tokenAksesAwal, masaTokenMenit) {
         return () => window.clearInterval(pewaktu);
     }, [masaTokenMenit]);
 
-    return { ambil: () => token.current, ambilAkses: () => tokenAkses.current, perbarui };
+    return { ambil: () => token.current, perbarui };
 }
 
 /*
@@ -291,11 +288,11 @@ function Samping({ targetTelaah, kontakDarurat, jumlahUnit, kontakDaruratCadanga
 }
 
 export default function Formulir(props) {
-    const { token, tokenAkses, masaTokenMenit, unit, kategori, kedudukan, kontakDarurat, kontakDaruratCadangan, targetTelaah } = props;
+    const { token, masaTokenMenit, unit, kategori, kedudukan, kontakDarurat, kontakDaruratCadangan, targetTelaah } = props;
     const { kataKunciKekerasan, maksTerlapor, aturanLampiran, jumlahUnitSekolah, maksTautan } = props;
     const form = useHttp(isianAwal);
     const { data, setData, errors, processing } = form;
-    const tokenFormulir = useTokenFormulir(token, tokenAkses, masaTokenMenit);
+    const tokenFormulir = useTokenFormulir(token, masaTokenMenit);
     const [sedangMengunggah, setSedangMengunggah] = useState(false);
     const [kekerasanDipilih, setKekerasanDipilih] = useState(false);
     const [galatUmum, setGalatUmum] = useState(null);
@@ -336,7 +333,6 @@ export default function Formulir(props) {
         form.transform((isian) => ({
             ...isian,
             token: tokenFormulir.ambil(),
-            token_akses: tokenFormulir.ambilAkses(),
             kedudukan_lain: isian.kedudukan_terlapor === 'lain_lain' ? isian.kedudukan_lain : '',
             tautan: isian.tautan.filter((url) => url.trim() !== ''),
         }));
@@ -344,7 +340,7 @@ export default function Formulir(props) {
         try {
             const hasil = await form.post('/wbs/lapor', {
                 onError: (galat) => {
-                    if (galat.token || galat.token_akses) {
+                    if (galat.token) {
                         tokenFormulir.perbarui();
                     }
                 },
@@ -398,7 +394,7 @@ export default function Formulir(props) {
                 <form onSubmit={kirim} noValidate autoComplete="off" className="flex min-w-0 flex-[999_1_560px] flex-col gap-5">
                     {(adaGalat || galatUmum) && (
                         <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm font-medium text-rose-800">
-                            {galatUmum ?? errors.token_akses ?? errors.token ?? 'Ada isian yang perlu diperbaiki. Isian lain tidak hilang.'}
+                            {galatUmum ?? errors.token ?? 'Ada isian yang perlu diperbaiki. Isian lain tidak hilang.'}
                         </div>
                     )}
 

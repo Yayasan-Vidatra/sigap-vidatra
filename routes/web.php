@@ -80,7 +80,7 @@ Route::get('/altcha/tantangan', AltchaController::class)
     ->name('altcha.tantangan');
 
 /*
- * Semua jalur WBS (kode akses, H-03, H-04, H-05, Lacak WBS) di grup ini: tanpa sesi, cookie, dan CSRF; header
+ * Semua jalur WBS (H-03, H-04, H-05, Lacak WBS) di grup ini: tanpa sesi, cookie, dan CSRF; header
  * no-referrer, no-store, noindex, dan CSP tanpa pihak ketiga (LindungiJalurWbs). /wbs sengaja tidak dicantumkan di
  * robots.txt atau sitemap, agar alamatnya tidak terbuka. Pengganti CSRF: ALTCHA dan token formulir bertanda tangan.
  */
@@ -101,10 +101,8 @@ Route::prefix('wbs')
                 Route::delete('/{id}', [UnggahLampiranController::class, 'batal'])->middleware('throttle:unggah-lampiran-wbs')->name('batal');
             });
 
-        // Revisi 20-11: kanal internal. Langkah pertama kode akses (wajib ALTCHA); jaminan dan formulir dibuka dengan
-        // token akses bertanda tangan di memori halaman.
-        Route::get('/', [WbsController::class, 'akses'])->name('wbs');
-        Route::post('/akses', [WbsController::class, 'periksaKode'])->middleware('throttle:kode-akses-wbs')->name('wbs.akses');
+        // Kanal internal (revisi 20-11, keputusan 11-12): /wbs langsung jaminan kerahasiaan; formulir dibuka di halaman yang sama.
+        Route::get('/', [WbsController::class, 'jaminan'])->name('wbs');
         Route::get('/jaminan-kerahasiaan', [WbsController::class, 'berkasJaminan'])->name('wbs.jaminan.berkas');
         Route::get('/lapor', [WbsController::class, 'create'])->name('wbs.lapor');
         Route::post('/lapor/buka', [WbsController::class, 'bukaFormulir'])->middleware('throttle:tantangan-altcha')->name('wbs.lapor.buka');

@@ -20,7 +20,6 @@ use Carbon\CarbonImmutable;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\FileUpload;
-use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -36,7 +35,8 @@ use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 
 /**
  * H-14 Catat Laporan Masuk (US-18, UC-18, F-17): Ketua Tim WBS mencatat laporan dari surel, telepon/WhatsApp, atau
- * surat. Isi disalin apa adanya; tangkapan layar atau pindaian diunggah sebagai lampiran WBS (terenkripsi, metadata
+ * surat. Laporan tidak anonim (revisi 20-11): nama, surel, dan HP/WA pelapor wajib, ditegakkan juga di
+ * PembuatLaporanWbs. Isi disalin apa adanya; tangkapan layar atau pindaian diunggah sebagai lampiran WBS (terenkripsi, metadata
  * dihapus). Setelah tersimpan, kode lacak dan PIN sementara ditampilkan sekali di halaman ini.
  */
 class CatatLaporanMasuk extends CreateRecord
@@ -80,15 +80,10 @@ class CatatLaporanMasuk extends CreateRecord
                                 ->mapWithKeys(fn (SumberLaporan $sumber): array => [$sumber->value => $sumber->getLabel()])
                                 ->all())
                             ->required(),
-                        Radio::make('mode')
-                            ->label('Pelapor')
-                            ->options(['anonim' => 'Anonim', 'bernama' => 'Bernama'])
-                            ->default('anonim')
-                            ->required()
-                            ->live(),
-                        TextInput::make('nama')->label('Nama pelapor')->maxLength(150)->required()->visible(fn (Get $get): bool => $get('mode') === 'bernama'),
-                        TextInput::make('email')->label('Surel pelapor')->email()->maxLength(150)->visible(fn (Get $get): bool => $get('mode') === 'bernama'),
-                        TextInput::make('no_hp')->label('Nomor HP/WhatsApp pelapor')->maxLength(20)->visible(fn (Get $get): bool => $get('mode') === 'bernama'),
+                        TextInput::make('nama')->label('Nama pelapor')->maxLength(150)->required(),
+                        TextInput::make('email')->label('Surel pelapor')->email()->maxLength(150)->required(),
+                        TextInput::make('no_hp')->label('Nomor HP/WhatsApp pelapor')->regex(PembuatLaporanWbs::POLA_NO_HP)->required(),
+                        TextInput::make('media_sosial')->label('Akun media sosial pelapor')->maxLength(150),
                     ]),
                 Section::make('Pelanggaran dan terlapor')
                     ->columns(2)
@@ -115,9 +110,18 @@ class CatatLaporanMasuk extends CreateRecord
                             ->columnSpanFull(),
                         Select::make('kedudukan_terlapor')
                             ->label('Kedudukan terlapor')
-                            ->options(KedudukanTerlapor::class)
+                            ->options(collect(KedudukanTerlapor::pilihanFormulir())
+                                ->mapWithKeys(fn (KedudukanTerlapor $kedudukan): array => [$kedudukan->value => $kedudukan->getLabel()])
+                                ->all())
                             ->helperText('Bila terlapor lebih dari satu, pilih kedudukan tertinggi.')
                             ->required()
+                            ->live()
+                            ->columnSpanFull(),
+                        TextInput::make('kedudukan_lain')
+                            ->label('Kedudukan terlapor (Lain-lain)')
+                            ->maxLength(100)
+                            ->required()
+                            ->visible(fn (Get $get): bool => $get('kedudukan_terlapor') === KedudukanTerlapor::LainLain->value)
                             ->columnSpanFull(),
                     ]),
                 Section::make('Isi laporan')

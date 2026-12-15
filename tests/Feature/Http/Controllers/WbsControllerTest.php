@@ -10,7 +10,6 @@ use App\Models\Kategori;
 use App\Models\Laporan;
 use App\Models\Pengaturan;
 use App\Models\Unit;
-use App\Services\Wbs\KodeAksesWbs;
 use App\Services\Wbs\TokenFormulirWbs;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Log\Events\MessageLogged;
@@ -22,38 +21,44 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
+use Inertia\Testing\AssertableInertia;
 use ReflectionProperty;
 use Tests\Concerns\MembacaPdf;
 use Tests\Concerns\MembuatBerkasUji;
-use Tests\Concerns\MembukaKanalWbs;
 use Tests\Concerns\MemecahkanAltcha;
 use Tests\Concerns\MengunggahLampiran;
 use Tests\TestCase;
 
 /**
- * Kanal WBS: kode akses, H-03 Jaminan Kerahasiaan, H-04 Formulir WBS, dan H-05 Bukti Lapor WBS (US-05, US-06, US-07;
- * revisi 20-11: kanal internal dengan kode akses, tidak anonim).
+ * Kanal WBS: H-03 Jaminan Kerahasiaan, H-04 Formulir WBS, dan H-05 Bukti Lapor WBS (US-05, US-06, US-07;
+ * revisi 20-11: kanal internal, tidak anonim; keputusan 11-12: tanpa kode akses).
  */
 class WbsControllerTest extends TestCase
 {
     use MembacaPdf;
     use MembuatBerkasUji;
-    use MembukaKanalWbs;
     use MemecahkanAltcha;
     use MengunggahLampiran;
     use RefreshDatabase;
 
-    public function test_assurance_shows_default_text_after_the_access_code_until_a_document_is_configured(): void
+    public function test_wbs_opens_straight_on_the_assurance_with_default_text_until_a_document_is_configured(): void
     {
-        $kode = $this->aturKodeAkses();
-
-        $response = $this->periksaKode($kode);
+        $response = $this->get('/wbs');
 
         $response->assertOk()
-            ->assertJsonPath('jaminan.berkasJaminan', null)
-            ->assertJsonPath('jaminan.saluran', ['surel' => null, 'telepon' => null, 'surat' => null]);
-        $this->assertTrue(KodeAksesWbs::tokenSah($response->json('tokenAkses')));
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('Wbs/Jaminan')
+                ->where('berkasJaminan', null)
+                ->where('saluran', ['surel' => null, 'telepon' => null, 'surat' => null]));
+        $response->assertDontSee('kode akses', false)->assertDontSee('Kanal belum dibuka', false);
+        $response->assertHeader('X-Robots-Tag', 'noindex, nofollow');
         $this->assertSame([], $response->headers->getCookies());
+    }
+
+    public function test_access_code_route_is_gone(): void
+    {
+        $this->postJson('/wbs/akses', ['kode' => 'apa saja'])->assertNotFound();
+        $this->get('/wbs/akses')->assertNotFound();
     }
 
     public function test_assurance_reads_the_document_and_alternative_channels_from_settings(): void
@@ -63,13 +68,12 @@ class WbsControllerTest extends TestCase
         Pengaturan::factory()->create(['kunci' => Pengaturan::WBS_BERKAS_JAMINAN, 'nilai' => 'pengaturan/jaminan.pdf']);
         Pengaturan::factory()->create(['kunci' => Pengaturan::WBS_SALURAN_SUREL, 'nilai' => 'wbs@vidatra.sch.id']);
         Pengaturan::factory()->create(['kunci' => Pengaturan::WBS_SALURAN_TELEPON, 'nilai' => '0811-0000-0000']);
-        $kode = $this->aturKodeAkses();
 
-        $this->periksaKode($kode)
-            ->assertJsonPath('jaminan.berkasJaminan', route('wbs.jaminan.berkas'))
-            ->assertJsonPath('jaminan.saluran.surel', 'wbs@vidatra.sch.id')
-            ->assertJsonPath('jaminan.saluran.telepon', '0811-0000-0000')
-            ->assertJsonPath('jaminan.saluran.surat', null);
+        $this->get('/wbs')->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('berkasJaminan', route('wbs.jaminan.berkas'))
+            ->where('saluran.surel', 'wbs@vidatra.sch.id')
+            ->where('saluran.telepon', '0811-0000-0000')
+            ->where('saluran.surat', null));
 
         $berkas = $this->get('/wbs/jaminan-kerahasiaan');
         $berkas->assertOk();
@@ -83,21 +87,14 @@ class WbsControllerTest extends TestCase
         Storage::fake('local');
         Pengaturan::factory()->create(['kunci' => Pengaturan::WBS_BERKAS_JAMINAN, 'nilai' => 'pengaturan/hilang.pdf']);
 
-        $this->periksaKode($this->aturKodeAkses())->assertJsonPath('jaminan.berkasJaminan', null);
+        $this->get('/wbs')->assertInertia(fn (AssertableInertia $page) => $page->where('berkasJaminan', null));
         $this->get('/wbs/jaminan-kerahasiaan')->assertNotFound();
     }
 
-    public function test_old_form_address_returns_to_the_access_code(): void
+    public function test_old_form_address_returns_to_the_assurance(): void
     {
         $this->get('/wbs/lapor')->assertRedirect(route('wbs'));
         $this->get('/wbs/lapor?mengerti=1')->assertRedirect(route('wbs'));
-    }
-
-    public function test_form_data_needs_a_valid_access_token(): void
-    {
-        $this->postJson('/wbs/lapor/buka', [])->assertStatus(419);
-        $this->postJson('/wbs/lapor/buka', ['token_akses' => 'palsu.palsu'])->assertStatus(419);
-        $this->postJson('/wbs/lapor/buka', ['token_akses' => TokenFormulirWbs::terbitkan()])->assertStatus(419);
     }
 
     public function test_form_offers_wbs_categories_active_units_and_positions_without_tidak_tahu(): void
@@ -108,7 +105,7 @@ class WbsControllerTest extends TestCase
         $kategori = Kategori::factory()->wbs()->create(['nama' => 'Suap atau gratifikasi']);
         Kategori::factory()->create();
 
-        $response = $this->postJson('/wbs/lapor/buka', ['token_akses' => $this->tokenAkses()]);
+        $response = $this->postJson('/wbs/lapor/buka');
 
         $response->assertOk()
             ->assertJsonPath('unit', [['id' => $unit->id, 'nama' => 'SMA YPVDP'], ['id' => $ptVjm->id, 'nama' => 'PT Vidatra Jaya Makmur']])
@@ -122,7 +119,7 @@ class WbsControllerTest extends TestCase
             ->assertJsonPath('maksTautan', 5);
         $this->assertNotContains('tidak_tahu', array_column($response->json('kedudukan'), 'value'));
         $this->assertNotNull(TokenFormulirWbs::nonce($response->json('token')));
-        $this->assertTrue(KodeAksesWbs::tokenSah($response->json('tokenAkses')));
+        $response->assertJsonMissingPath('tokenAkses');
         $this->assertSame([], $response->headers->getCookies());
     }
 
@@ -219,12 +216,11 @@ class WbsControllerTest extends TestCase
         $this->assertNull(DB::table('terlapor_wbs')->where('laporan_id', $laporan->id)->orderByDesc('id')->value('kedudukan_lain'));
     }
 
-    public function test_report_without_access_token_is_refused(): void
+    public function test_report_is_accepted_without_an_access_token(): void
     {
-        $this->kirim($this->isianSah(), tokenAkses: '')->assertJsonValidationErrors('token_akses');
-        $this->kirim($this->isianSah(), tokenAkses: 'palsu.palsu')->assertJsonValidationErrors('token_akses');
+        $this->kirim($this->isianSah())->assertCreated()->assertJsonMissingValidationErrors('token_akses');
 
-        $this->assertSame(0, Laporan::query()->count());
+        $this->assertSame(1, Laporan::query()->count());
     }
 
     public function test_attachments_are_stored_encrypted_and_listed_on_the_receipt(): void
@@ -305,15 +301,12 @@ class WbsControllerTest extends TestCase
         $this->kirim($this->isianSah(), $token)->assertCreated();
     }
 
-    public function test_form_token_is_refreshed_without_cookies_only_with_an_access_token(): void
+    public function test_form_token_is_refreshed_without_cookies(): void
     {
-        $this->getJson('/wbs/lapor/token')->assertStatus(419);
-
-        $response = $this->getJson('/wbs/lapor/token', ['X-Token-Akses' => $this->tokenAkses()]);
+        $response = $this->getJson('/wbs/lapor/token');
 
         $response->assertOk();
         $this->assertNotNull(TokenFormulirWbs::nonce($response->json('token')));
-        $this->assertTrue(KodeAksesWbs::tokenSah($response->json('tokenAkses')));
         $this->assertSame([], $response->headers->getCookies());
     }
 
@@ -361,13 +354,11 @@ class WbsControllerTest extends TestCase
         });
         $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.77'])->withHeader('User-Agent', 'AgenUjiWbs/9.9');
 
-        $kode = $this->aturKodeAkses();
-        $akses = $this->periksaKode($kode);
         $respons = [
             $this->get('/wbs'),
-            $akses,
-            $this->postJson('/wbs/lapor/buka', ['token_akses' => $akses->json('tokenAkses')]),
-            $this->getJson('/wbs/lapor/token', ['X-Token-Akses' => $akses->json('tokenAkses')]),
+            $this->postJson('/wbs/lapor/buka'),
+            $this->getJson('/wbs/lapor/token'),
+            $this->get('/wbs/lacak'),
             $this->unggahBertahap($this->pdfUji(), 'bukti.pdf', 'wbs'),
         ];
         $kirim = $this->kirim($this->isianSah());
@@ -389,19 +380,13 @@ class WbsControllerTest extends TestCase
         }
     }
 
-    private function periksaKode(string $kode): TestResponse
-    {
-        return $this->postJson('/wbs/akses', ['kode' => $kode, 'altcha' => $this->solusiAltcha()]);
-    }
-
     /**
      * @param  array<string, mixed>  $isian
      */
-    private function kirim(array $isian, ?string $token = null, ?string $tokenAkses = null): TestResponse
+    private function kirim(array $isian, ?string $token = null): TestResponse
     {
         return $this->postJson('/wbs/lapor', [
             ...$isian,
-            'token_akses' => $tokenAkses ?? $this->tokenAkses(),
             'token' => $token ?? TokenFormulirWbs::terbitkan(),
             'altcha' => array_key_exists('altcha', $isian) ? $isian['altcha'] : $this->solusiAltcha(),
         ]);

@@ -89,7 +89,7 @@ class ViewLaporanWbs extends ViewRecord
     private function aksiBuatAksesPelapor(): Action
     {
         return Action::make('buatAksesPelapor')
-            ->label('Kode akses pelapor')
+            ->label('PIN sementara pelapor')
             ->icon(Heroicon::OutlinedKey)
             ->color('gray')
             ->authorize('telaahLaporanWbs')
@@ -117,7 +117,7 @@ class ViewLaporanWbs extends ViewRecord
     {
         return Action::make('tampilkanAksesPelapor')
             ->visible(fn (): bool => $this->aksesPelapor !== null)
-            ->modalHeading('Kode akses pelapor')
+            ->modalHeading('Kode lacak dan PIN sementara pelapor')
             ->modalDescription('Catat dan sampaikan sekarang. PIN tidak dapat ditampilkan lagi setelah jendela ini ditutup.')
             ->modalSubmitAction(false)
             ->modalCancelActionLabel('Tutup')
