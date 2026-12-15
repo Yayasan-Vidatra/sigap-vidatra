@@ -8,7 +8,6 @@ use App\Enums\StatusLaporan;
 use App\Models\Kategori;
 use App\Models\Laporan;
 use App\Models\Pengalihan;
-use App\Models\RiwayatStatus;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\WaktuLokal;
@@ -185,8 +184,8 @@ class RekapLaporan
     }
 
     /**
-     * Rekap pengaduan per unit dan kategori untuk periode (H-18): jumlah, selesai, rata-rata hari penyelesaian (sejak
-     * masuk sampai Selesai), dan jumlah yang lewat batas waktu (selesai terlambat atau masih berjalan melewati batas).
+     * Rekap pengaduan per unit dan kategori untuk periode (H-18): jumlah, selesai, rata-rata hari kerja penyelesaian
+     * tanpa masa jeda (WaktuPenanganan::lamaPenanganan), dan jumlah yang lewat batas waktu (WaktuPenanganan::terlambat).
      * Pengaduan berstatus Dipindah ke WBS tidak dihitung: penanganannya pindah ke kanal WBS (dan terhitung di rekap
      * WBS), sehingga tidak boleh tampak sebagai pengaduan yang belum selesai. Jumlahnya sengaja tidak ditampilkan per
      * unit agar angka kecil tidak membuka adanya laporan WBS.
@@ -202,24 +201,17 @@ class RekapLaporan
             ->whereBetween('dibuat_pada', [WaktuLokal::awalHari($filter['dari']), WaktuLokal::akhirHari($filter['sampai'])])
             ->when(filled($filter['unit_id'] ?? null), fn (Builder $query) => $query->where('unit_id', $filter['unit_id']))
             ->when(filled($filter['kategori_id'] ?? null), fn (Builder $query) => $query->where('kategori_id', $filter['kategori_id']))
-            ->with(['unit:id,nama', 'kategori:id,nama'])
+            ->with(['unit:id,nama', 'kategori:id,nama', 'riwayatStatus:id,laporan_id,status_lama,status_baru,waktu'])
             ->get(['id', 'unit_id', 'kategori_id', 'status', 'batas_waktu', 'dibuat_pada']);
-
-        $waktuSelesai = RiwayatStatus::query()
-            ->whereIn('laporan_id', $laporan->modelKeys())
-            ->where('status_baru', StatusLaporan::Selesai->value)
-            ->get(['laporan_id', 'waktu'])
-            ->groupBy('laporan_id')
-            ->map(fn (Collection $riwayat): CarbonImmutable => CarbonImmutable::parse($riwayat->max('waktu')));
 
         return $laporan
             ->groupBy(fn (Laporan $item): string => ($item->unit->nama ?? '-').'|'.($item->kategori->nama ?? 'Belum dikategorikan'))
             ->sortKeys()
-            ->map(function (Collection $kelompok, string $kunci) use ($waktuSelesai, $sekarang): array {
+            ->map(function (Collection $kelompok, string $kunci) use ($sekarang): array {
                 [$unit, $kategori] = explode('|', $kunci, 2);
                 $durasi = $kelompok
-                    ->filter(fn (Laporan $item): bool => $item->status === StatusLaporan::Selesai && $waktuSelesai->has($item->getKey()))
-                    ->map(fn (Laporan $item): float => $item->dibuat_pada->diffInMinutes($waktuSelesai[$item->getKey()]) / 1440);
+                    ->map(fn (Laporan $item): ?int => WaktuPenanganan::lamaPenanganan($item, $item->riwayatStatus))
+                    ->reject(fn (?int $hari): bool => $hari === null);
 
                 return [
                     'unit' => $unit,
@@ -227,7 +219,7 @@ class RekapLaporan
                     'jumlah' => $kelompok->count(),
                     'selesai' => $kelompok->where('status', StatusLaporan::Selesai)->count(),
                     'rata_rata_hari' => $durasi->isEmpty() ? null : round($durasi->avg(), 1),
-                    'lewat_sla' => $kelompok->filter(fn (Laporan $item): bool => self::lewatSla($item, $waktuSelesai[$item->getKey()] ?? null, $sekarang))->count(),
+                    'lewat_sla' => $kelompok->filter(fn (Laporan $item): bool => WaktuPenanganan::terlambat($item, WaktuPenanganan::waktuSelesai($item, $item->riwayatStatus), $sekarang))->count(),
                 ];
             })
             ->values()
@@ -270,23 +262,7 @@ class RekapLaporan
 
     private function pengaduanLewatBatas(User $user, CarbonInterface $sekarang): int
     {
-        return $this->pengaduan($user)
-            ->whereIn('status', array_map(fn (StatusLaporan $status): string => $status->value, self::STATUS_PENGADUAN_BERJALAN))
-            ->where('batas_waktu', '<', $sekarang)
-            ->count();
-    }
-
-    private static function lewatSla(Laporan $laporan, ?CarbonImmutable $selesai, CarbonInterface $sekarang): bool
-    {
-        if ($laporan->batas_waktu === null) {
-            return false;
-        }
-
-        if ($laporan->status === StatusLaporan::Selesai) {
-            return $selesai !== null && $selesai->greaterThan($laporan->batas_waktu);
-        }
-
-        return in_array($laporan->status, self::STATUS_PENGADUAN_BERJALAN, true) && $laporan->batas_waktu->lessThan($sekarang);
+        return WaktuPenanganan::berjalanLewatBatas($this->pengaduan($user), $sekarang)->count();
     }
 
     /**

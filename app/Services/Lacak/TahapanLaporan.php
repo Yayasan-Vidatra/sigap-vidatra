@@ -69,11 +69,15 @@ class TahapanLaporan
                 default => self::MENUNGGU,
             };
 
+            $menungguJawaban = $keadaan === self::BERJALAN && $laporan->status === StatusLaporan::MenungguInfoPelapor;
             $tahapan[] = [
-                'label' => $keadaan === self::BERJALAN && $laporan->status === StatusLaporan::MenungguInfoPelapor
-                    ? StatusLaporan::MenungguInfoPelapor->labelUntukPelapor()
-                    : $alur[$nilai],
-                'waktu' => $keadaan === self::MENUNGGU ? null : ($waktu[$nilai] ?? null),
+                'label' => $menungguJawaban ? StatusLaporan::MenungguInfoPelapor->labelUntukPelapor() : $alur[$nilai],
+                // Langkah "Menunggu jawaban Anda" memakai waktu perubahan terakhir ke status itu, bukan waktu status sebelum jeda.
+                'waktu' => match (true) {
+                    $keadaan === self::MENUNGGU => null,
+                    $menungguJawaban => $waktu[StatusLaporan::MenungguInfoPelapor->value] ?? null,
+                    default => $waktu[$nilai] ?? null,
+                },
                 'keadaan' => $keadaan,
             ];
         }

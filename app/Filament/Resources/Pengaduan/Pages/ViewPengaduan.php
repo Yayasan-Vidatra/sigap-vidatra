@@ -28,6 +28,7 @@ use App\Services\Wbs\PemindahPengaduanKeWbs;
 use Closure;
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -222,10 +223,14 @@ class ViewPengaduan extends ViewRecord
             ->modalSubmitActionLabel('Simpan label')
             ->fillForm(fn (Laporan $record): array => ['label' => $record->label()->pluck('label.id')->all()])
             ->schema([
-                Select::make('label')
+                // Daftar centang, bukan Select: daftar tarik-turun menutupi tombol "Simpan label" dan terpotong batas dialog.
+                CheckboxList::make('label')
                     ->label('Label')
-                    ->multiple()
-                    ->options(fn (): array => Label::query()->orderBy('nama')->pluck('nama', 'id')->all()),
+                    ->options(fn (): array => Label::query()->orderBy('nama')->pluck('nama', 'id')->all())
+                    ->columns(2)
+                    ->searchable(fn (): bool => Label::query()->count() > 8)
+                    ->searchPrompt('Cari label')
+                    ->noSearchResultsMessage('Label tidak ditemukan.'),
             ])
             ->action(fn (array $data, PengelolaLabel $pengelola) => $this->jalankan(
                 function (User $oleh) use ($data, $pengelola): Laporan {

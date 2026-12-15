@@ -180,7 +180,7 @@ function Samping({ unitDipilih, kategoriDipilih, unit, kategori, kontakDaruratCa
  * H-02 Formulir Pengaduan (US-02, US-03, US-04). Target waktu dan kontak darurat dari props (SLA kategori dan
  * Pengaturan), berubah mengikuti unit dan kategori yang dipilih.
  */
-export default function Formulir({ unit, kategori, jenisPelapor, aturanLampiran, maksKronologi, kontakDaruratCadangan, maksTautan = 5, kontakBantuan = null }) {
+export default function Formulir({ unit, kategori, jenisPelapor, aturanLampiran, maksKronologi, kontakDaruratCadangan, maksTautan = 5, kontakBantuan = null, berbagiDrive }) {
     const [sedangMengunggah, setSedangMengunggah] = useState(false);
     const form = useForm(isianAwal);
     const { data, setData, errors, processing } = form;
@@ -410,6 +410,7 @@ export default function Formulir({ unit, kategori, jenisPelapor, aturanLampiran,
                             tautan={data.tautan}
                             setuju={data.setuju_tautan}
                             maks={maksTautan}
+                            berbagi={berbagiDrive}
                             galat={errors}
                             onChange={(tautan, setuju) => setData((isian) => ({ ...isian, tautan, setuju_tautan: setuju }))}
                         />

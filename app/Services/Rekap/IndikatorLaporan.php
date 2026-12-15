@@ -187,14 +187,19 @@ class IndikatorLaporan
     }
 
     /**
-     * Tanggapan pelapor atas hasil penanganan, dari log audit pengaduan pada periode.
+     * Tanggapan pelapor atas hasil penanganan, dari log audit pengaduan pada periode (UC-06, US-13). Menerima hasil =
+     * pelapor mengonfirmasi di Lacak, atau Admin menutup pengaduan karena pelapor sudah mengonfirmasi lewat telepon
+     * (PenangananPengaduan::tutupLewatTelepon, hanya dari Menunggu Konfirmasi).
      *
      * @param  Collection<int, Laporan>  $laporan
      * @return array{terima: int, tolak: int, otomatis: int, terima_persen: int|null, tolak_persen: int|null}
      */
     private function konfirmasi(Collection $laporan): array
     {
-        $aksi = [AksiAudit::PelaporMengonfirmasiHasil->value, AksiAudit::PelaporMenolakHasil->value, AksiAudit::MenutupPengaduanOtomatis->value];
+        $aksi = [
+            AksiAudit::PelaporMengonfirmasiHasil->value, AksiAudit::MenutupPengaduan->value, AksiAudit::PelaporMenolakHasil->value,
+            AksiAudit::MenutupPengaduanOtomatis->value,
+        ];
         $jumlah = collect();
 
         foreach ($laporan->modelKeys() === [] ? [] : array_chunk($laporan->modelKeys(), 500) as $potongan) {
@@ -205,7 +210,7 @@ class IndikatorLaporan
         }
 
         $hitung = $jumlah->countBy();
-        $terima = $hitung[AksiAudit::PelaporMengonfirmasiHasil->value] ?? 0;
+        $terima = ($hitung[AksiAudit::PelaporMengonfirmasiHasil->value] ?? 0) + ($hitung[AksiAudit::MenutupPengaduan->value] ?? 0);
         $tolak = $hitung[AksiAudit::PelaporMenolakHasil->value] ?? 0;
 
         return [

@@ -8,6 +8,7 @@ use App\Models\RiwayatStatus;
 use App\Services\WaktuLokal;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 /**
@@ -80,21 +81,53 @@ final class WaktuPenanganan
     }
 
     /**
-     * true bila Selesai sebelum batas waktu, false bila Selesai terlambat atau masih berjalan melewati batas waktu,
-     * null bila belum bisa dinilai. Batas waktu sudah digeser sebanyak masa jeda saat pelapor membalas.
+     * Status pengaduan yang tidak dihitung lewat batas waktu selagi berstatus itu: sudah ditolak, sudah dipindah ke WBS
+     * (penanganannya pindah kanal), atau sedang dijeda menunggu jawaban pelapor. Selesai dinilai dari waktu selesainya.
+     *
+     * @var list<StatusLaporan>
      */
-    public static function tepatWaktu(Laporan $laporan, ?CarbonImmutable $selesai, ?CarbonInterface $sekarang = null): ?bool
+    public const STATUS_TANPA_BATAS = [StatusLaporan::Ditolak, StatusLaporan::DipindahKeWbs, StatusLaporan::MenungguInfoPelapor];
+
+    /**
+     * Satu-satunya aturan lewat batas waktu pengaduan, dipakai Dasbor, Kotak Masuk, ekspor Excel, dan halaman Laporan:
+     * Selesai sesudah batas waktu, atau belum selesai (apa pun statusnya, kecuali STATUS_TANPA_BATAS) dan batas waktunya
+     * sudah lewat. Batas waktu sudah digeser sebanyak masa jeda saat pelapor membalas.
+     */
+    public static function terlambat(Laporan $laporan, ?CarbonImmutable $selesai = null, ?CarbonInterface $sekarang = null): bool
     {
-        if ($laporan->batas_waktu === null) {
-            return null;
+        if ($laporan->batas_waktu === null || in_array($laporan->status, self::STATUS_TANPA_BATAS, true)) {
+            return false;
         }
 
         if ($laporan->status === StatusLaporan::Selesai) {
-            return $selesai === null ? null : $selesai->lessThanOrEqualTo($laporan->batas_waktu);
+            return $selesai !== null && $selesai->greaterThan($laporan->batas_waktu);
         }
 
-        return in_array($laporan->status, RekapLaporan::STATUS_PENGADUAN_BERJALAN, true) && $laporan->batas_waktu->lessThan($sekarang ?? now())
-            ? false
-            : null;
+        return $laporan->batas_waktu->lessThan($sekarang ?? now());
+    }
+
+    /**
+     * Bentuk query dari terlambat() untuk pengaduan yang belum selesai (kartu Dasbor dan filter Kotak Masuk).
+     *
+     * @param  Builder<Laporan>  $query
+     * @return Builder<Laporan>
+     */
+    public static function berjalanLewatBatas(Builder $query, ?CarbonInterface $sekarang = null): Builder
+    {
+        return $query
+            ->whereNotIn('status', array_map(fn (StatusLaporan $status): string => $status->value, [StatusLaporan::Selesai, ...self::STATUS_TANPA_BATAS]))
+            ->where('batas_waktu', '<', $sekarang ?? now());
+    }
+
+    /**
+     * true bila Selesai tepat waktu, false bila terlambat(), null bila belum bisa dinilai.
+     */
+    public static function tepatWaktu(Laporan $laporan, ?CarbonImmutable $selesai, ?CarbonInterface $sekarang = null): ?bool
+    {
+        if (self::terlambat($laporan, $selesai, $sekarang)) {
+            return false;
+        }
+
+        return $laporan->status === StatusLaporan::Selesai && $laporan->batas_waktu !== null && $selesai !== null ? true : null;
     }
 }

@@ -16,7 +16,9 @@ use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
+use OpenSpout\Common\Entity\Cell;
 use OpenSpout\Common\Entity\Row;
+use OpenSpout\Common\Entity\Style\Style;
 use OpenSpout\Writer\XLSX\Options;
 use OpenSpout\Writer\XLSX\Properties;
 use OpenSpout\Writer\XLSX\Writer;
@@ -92,7 +94,7 @@ class EksporTabel
                     ->map(fn (Laporan $laporan): array => self::barisPengaduan($laporan, $denganIdentitas, $waktu));
 
             foreach ($baris as $nilai) {
-                $writer->addRow(Row::fromValues($nilai));
+                $writer->addRow(new Row(array_map(fn (mixed $isi): Cell => $isi instanceof Cell ? $isi : Cell::fromValue($isi), $nilai)));
             }
         }
 
@@ -177,7 +179,7 @@ class EksporTabel
     }
 
     /**
-     * @return list<string|int|null>
+     * @return list<Cell|string|int|null>
      */
     private static function barisPengaduan(Laporan $laporan, bool $denganIdentitas, CarbonInterface $sekarang): array
     {
@@ -225,7 +227,7 @@ class EksporTabel
     /**
      * Hasil WBS untuk Saya sengaja tidak menampilkan kode lacak (HasilWbsResource), sehingga ekspornya memakai nomor.
      *
-     * @return list<string>
+     * @return list<Cell|string>
      */
     private static function barisWbs(Laporan $laporan, string $tabel): array
     {
@@ -257,8 +259,16 @@ class EksporTabel
         };
     }
 
-    private static function tanggal(?CarbonInterface $waktu, bool $denganJam = false): string
+    /**
+     * Sel tanggal Excel (bukan teks) dalam waktu WITA, agar bisa difilter dan diurutkan per bulan. OpenSpout menulis jam
+     * dinding objek tanggal apa adanya, sehingga nilainya diubah ke WITA lebih dulu.
+     */
+    private static function tanggal(?CarbonInterface $waktu, bool $denganJam = false): Cell
     {
-        return $waktu === null ? '' : WaktuLokal::keLokal($waktu)->format($denganJam ? 'Y-m-d H:i' : 'Y-m-d');
+        if ($waktu === null) {
+            return Cell::fromValue(null);
+        }
+
+        return Cell::fromValue(WaktuLokal::keLokal($waktu), (new Style)->setFormat($denganJam ? 'dd/mm/yyyy hh:mm' : 'dd/mm/yyyy'));
     }
 }

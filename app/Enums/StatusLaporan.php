@@ -60,12 +60,17 @@ enum StatusLaporan: string implements HasLabel
     }
 
     /**
-     * Penjelasan singkat status untuk pelapor (surel pengaduan dan halaman Lacak).
+     * Penjelasan singkat status untuk pelapor (surel pengaduan dan halaman Lacak). Di halaman Lacak pelapor sudah
+     * berada di halaman itu, sehingga teksnya tidak menyuruh membuka halaman Lacak.
      */
-    public function penjelasanUntukPelapor(JenisLaporan $jenis = JenisLaporan::Pengaduan): string
+    public function penjelasanUntukPelapor(JenisLaporan $jenis = JenisLaporan::Pengaduan, bool $diLacak = false): string
     {
         if ($jenis === JenisLaporan::Wbs) {
             return $this->penjelasanUntukPelaporWbs();
+        }
+
+        if ($diLacak && $this === self::MenungguInfoPelapor) {
+            return 'Baca pesan petugas di bawah, lalu balas. Penanganan dilanjutkan setelah Anda membalas.';
         }
 
         return match ($this) {

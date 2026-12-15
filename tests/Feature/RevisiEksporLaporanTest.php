@@ -27,6 +27,7 @@ use App\Services\Rekap\EksporTabel;
 use App\Services\Rekap\IndikatorLaporan;
 use App\Services\Wbs\AksesWbs;
 use Carbon\CarbonImmutable;
+use DateTimeInterface;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -407,7 +408,7 @@ class RevisiEksporLaporanTest extends TestCase
 
         foreach ($reader->getSheetIterator() as $sheet) {
             foreach ($sheet->getRowIterator() as $row) {
-                $baris[] = array_map(fn (mixed $nilai): string => (string) $nilai, $row->toArray());
+                $baris[] = array_map(fn (mixed $nilai): string => $nilai instanceof DateTimeInterface ? $nilai->format('Y-m-d H:i') : (string) $nilai, $row->toArray());
             }
         }
 

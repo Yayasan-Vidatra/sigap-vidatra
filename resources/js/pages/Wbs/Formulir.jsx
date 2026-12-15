@@ -576,6 +576,7 @@ export default function Formulir(props) {
                             tautan={data.tautan}
                             setuju={data.setuju_tautan}
                             maks={maksTautan}
+                            berbagi={props.berbagiDrive}
                             galat={errors}
                             onChange={(tautan, setuju) => setData((isian) => ({ ...isian, tautan, setuju_tautan: setuju }))}
                         />
