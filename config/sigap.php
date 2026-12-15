@@ -133,12 +133,16 @@ return [
                 'mime' => ['application/zip'],
             ],
         ],
-        // Kunci enkripsi isi lampiran WBS: 32 byte, base64. Wajib bila ada lampiran WBS yang disimpan.
-        'kunci_enkripsi' => env('LAMPIRAN_KUNCI_ENKRIPSI'),
+        // Kunci enkripsi isi lampiran WBS: 32 byte, base64. Wajib bila ada lampiran WBS yang disimpan. Di server dibaca
+        // dari berkas di luar folder aplikasi (LAMPIRAN_KUNCI_BERKAS, mis. /etc/sigap/lampiran.key, deploy/pasang.sh)
+        // bila LAMPIRAN_KUNCI_ENKRIPSI kosong.
+        'kunci_enkripsi' => env('LAMPIRAN_KUNCI_ENKRIPSI') ?: (is_readable((string) env('LAMPIRAN_KUNCI_BERKAS'))
+            ? trim((string) file_get_contents((string) env('LAMPIRAN_KUNCI_BERKAS')))
+            : null),
         'pemindai' => env('LAMPIRAN_PEMINDAI', 'lokal'),
         'pembersih_metadata' => env('LAMPIRAN_PEMBERSIH_METADATA', 'lokal'),
         'alat' => [
-            'clamscan' => env('LAMPIRAN_CLAMSCAN', 'clamscan'),
+            'clamdscan' => env('LAMPIRAN_CLAMDSCAN', 'clamdscan'),
             'exiftool' => env('LAMPIRAN_EXIFTOOL', 'exiftool'),
             'ffmpeg' => env('LAMPIRAN_FFMPEG', 'ffmpeg'),
         ],
