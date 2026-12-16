@@ -6,11 +6,13 @@ use App\Enums\AksiAudit;
 use App\Enums\JenisAkun;
 use App\Enums\Peran;
 use App\Exceptions\PelanggaranIntegritasData;
+use App\Mail\PemberitahuanWajib2fa;
 use App\Models\LogAudit;
 use App\Models\Unit;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
@@ -50,9 +52,12 @@ class PengelolaDataJabatan
 
     /**
      * Membuat atau mengubah akun pemegang jabatan. Peran kosong berarti akun dinonaktifkan (tanpa akses panel).
-     * Akun lokal baru wajib diberi kata sandi; akun SSO memakai kata sandi acak yang tidak dipakai.
+     * Akun lokal baru wajib diberi kata sandi; akun SSO memakai kata sandi acak yang tidak dipakai. Unit kosong pada
+     * Admin Pengaduan berarti semua unit; unit khusus WBS tidak bisa dipilih. Mematikan wajib 2FA menghapus rahasia
+     * dan kode pemulihan 2FA, sehingga saat dinyalakan lagi pemilik akun wajib memasang ulang (keputusan 16-12). Akun
+     * Super Admin sendiri dan peran khusus ditolak oleh bolehDikelola(); 2FA-nya hanya lewat sigap:peran-khusus.
      *
-     * @param  array{name: string, email: string, peran?: Peran|string|null, unit_id?: int|string|null, jenis_akun?: JenisAkun|string|null, password?: string|null}  $data
+     * @param  array{name: string, email: string, peran?: Peran|string|null, unit_id?: int|string|null, jenis_akun?: JenisAkun|string|null, password?: string|null, wajib_2fa?: bool|null}  $data
      */
     public function simpanPengguna(User $oleh, ?User $pengguna, array $data): User
     {
@@ -68,7 +73,16 @@ class PengelolaDataJabatan
             throw PelanggaranIntegritasData::peranDiLuarPengaturan($peran);
         }
 
-        return DB::transaction(function () use ($oleh, $pengguna, $data, $peran): User {
+        $unitId = $peran?->bolehUnit() ? self::teksAtauNull((string) ($data['unit_id'] ?? '')) : null;
+
+        if ($unitId !== null && ! Unit::query()->untukPengaduan()->whereKey($unitId)->exists()) {
+            throw new InvalidArgumentException('Unit itu tidak dapat dipilih untuk akun petugas.');
+        }
+
+        $wajib2faLama = $pengguna?->exists ? $pengguna->wajib_2fa : true;
+        $wajib2fa = array_key_exists('wajib_2fa', $data) ? (bool) $data['wajib_2fa'] : $wajib2faLama;
+
+        return DB::transaction(function () use ($oleh, $pengguna, $data, $peran, $unitId, $wajib2fa, $wajib2faLama): User {
             $pengguna ??= new User;
             $baruDibuat = ! $pengguna->exists;
             $lama = $baruDibuat ? [] : self::isianPengguna($pengguna);
@@ -86,9 +100,13 @@ class PengelolaDataJabatan
                 'name' => trim($data['name']),
                 'email' => Str::lower(trim($data['email'])),
                 'peran' => $peran,
-                'unit_id' => $peran?->bolehUnit() ? self::teksAtauNull((string) ($data['unit_id'] ?? '')) : null,
+                'unit_id' => $unitId,
                 'jenis_akun' => $jenisAkun,
-            ]);
+            ])->forceFill(['wajib_2fa' => $wajib2fa]);
+
+            if (! $wajib2fa) {
+                $pengguna->forceFill(['app_authentication_secret' => null, 'app_authentication_recovery_codes' => null]);
+            }
 
             if ($kataSandi !== null) {
                 $pengguna->password = $kataSandi;
@@ -105,6 +123,11 @@ class PengelolaDataJabatan
                 [...self::isianPengguna($pengguna), 'kata_sandi' => $kataSandi],
                 rahasia: ['kata_sandi'],
             );
+
+            if ($wajib2fa !== $wajib2faLama) {
+                $this->pencatat->catat($oleh, 'users:'.$pengguna->getKey(), ['wajib_2fa' => $wajib2faLama], ['wajib_2fa' => $wajib2fa], aksi: AksiAudit::MengubahWajib2fa);
+                Mail::to($pengguna->email)->send(new PemberitahuanWajib2fa($wajib2fa, 'Diubah Super Admin di Pengaturan', url('/panel/login')));
+            }
 
             return $pengguna;
         });

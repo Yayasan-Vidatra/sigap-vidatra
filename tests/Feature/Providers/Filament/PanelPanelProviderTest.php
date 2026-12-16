@@ -3,8 +3,8 @@
 namespace Tests\Feature\Providers\Filament;
 
 use App\Enums\Peran;
+use App\Http\Middleware\PastikanMfaBilaWajib;
 use App\Models\User;
-use Filament\Auth\MultiFactor\Http\Middleware\EnsureMultiFactorAuthenticationIsEnabled;
 use Filament\Http\Middleware\Authenticate;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Route;
@@ -40,7 +40,7 @@ class PanelPanelProviderTest extends TestCase
             ->reject(fn ($route): bool => in_array($route->getName(), self::ROUTE_TANPA_2FA, true));
 
         $routeTanpa2fa = $routeTerlindung
-            ->reject(fn ($route): bool => in_array(EnsureMultiFactorAuthenticationIsEnabled::class, $route->gatherMiddleware(), true))
+            ->reject(fn ($route): bool => in_array(PastikanMfaBilaWajib::class, $route->gatherMiddleware(), true))
             ->map(fn ($route): string => $route->getName())
             ->values()
             ->all();
@@ -52,7 +52,7 @@ class PanelPanelProviderTest extends TestCase
 
     public function test_2fa_check_also_runs_on_livewire_requests_of_open_pages(): void
     {
-        $this->assertContains(EnsureMultiFactorAuthenticationIsEnabled::class, Livewire::getPersistentMiddleware());
+        $this->assertContains(PastikanMfaBilaWajib::class, Livewire::getPersistentMiddleware());
     }
 
     /**
@@ -139,5 +139,28 @@ class PanelPanelProviderTest extends TestCase
 
         $response->assertRedirect();
         $this->assertGuest();
+    }
+
+    #[DataProvider('halamanPanel')]
+    public function test_account_that_does_not_require_2fa_opens_the_panel_without_setting_it_up(string $halaman): void
+    {
+        $superAdmin = User::factory()->peran(Peran::SuperAdmin)->create(['wajib_2fa' => false]);
+
+        $this->actingAs($superAdmin)->get($halaman)->assertOk();
+    }
+
+    public function test_sso_account_that_does_not_require_2fa_signs_in_with_google_alone(): void
+    {
+        $admin = User::factory()->peran(Peran::AdminPengaduan)->sso()->create(['wajib_2fa' => false]);
+        Socialite::fake('google', PenggunaGoogle::fake([
+            'email' => $admin->email,
+            'hd' => 'vidatra.sch.id',
+            'email_verified' => true,
+        ]));
+
+        $this->get(route('filament.panel.sso.google.callback'))->assertRedirect('/panel');
+
+        $this->assertAuthenticatedAs($admin);
+        $this->get('/panel')->assertOk();
     }
 }
