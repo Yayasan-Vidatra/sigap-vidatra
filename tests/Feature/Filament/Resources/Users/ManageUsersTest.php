@@ -7,14 +7,18 @@ use App\Enums\JenisAkun;
 use App\Enums\Peran;
 use App\Exceptions\PelanggaranIntegritasData;
 use App\Filament\Resources\Users\Pages\ManageUsers;
+use App\Mail\PemberitahuanWajib2fa;
 use App\Models\LogAudit;
 use App\Models\RiwayatPengaturan;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\Pengaturan\PengelolaDataJabatan;
 use Filament\Actions\Testing\TestAction;
+use Filament\Forms\Components\Select;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
+use InvalidArgumentException;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -192,5 +196,232 @@ class ManageUsersTest extends TestCase
 
         $this->actingAs($user)->get('/panel/pengaturan/pengguna')->assertForbidden();
         $this->assertFalse($user->can('create', User::class));
+    }
+
+    /**
+     * Unit dibuat dengan urutan Pengaturan Unit yang berbeda dari urutan abjad (SMA sebelum SMP di abjad).
+     *
+     * @return array{ph: Unit, sd: Unit, smp: Unit, sma: Unit, vjm: Unit}
+     */
+    private function buatUnit(): array
+    {
+        return [
+            'ph' => Unit::factory()->create(['nama' => 'Pelaksana Harian']),
+            'sd' => Unit::factory()->create(['nama' => 'SD YPVDP']),
+            'smp' => Unit::factory()->create(['nama' => 'SMP YPVDP']),
+            'sma' => Unit::factory()->create(['nama' => 'SMA YPVDP']),
+            'vjm' => Unit::factory()->create(['nama' => 'PT Vidatra Jaya Makmur', 'khusus_wbs' => true]),
+        ];
+    }
+
+    public function test_admin_pengaduan_gets_all_units_as_the_top_option_and_it_is_saved_without_a_unit(): void
+    {
+        $unit = $this->buatUnit();
+
+        $this->actingAs($this->superAdmin);
+
+        Livewire::test(ManageUsers::class)
+            ->mountAction('create')
+            ->fillForm(['peran' => Peran::AdminPengaduan->value])
+            ->assertFormFieldExists('unit_id', fn (Select $field): bool => $field->canSelectPlaceholder()
+                && $field->getPlaceholder() === 'Semua unit (Pelaksana Harian, SD YPVDP, SMP YPVDP, SMA YPVDP)'
+                && array_keys($field->getOptions()) === [$unit['ph']->id, $unit['sd']->id, $unit['smp']->id, $unit['sma']->id])
+            ->fillForm(['name' => 'Admin Yayasan', 'email' => 'admin@contoh.test', 'password' => 'KataSandiAwal-2026!'])
+            ->callMountedAction()
+            ->assertHasNoFormErrors();
+
+        $this->assertNull(User::query()->where('email', 'admin@contoh.test')->sole()->unit_id);
+    }
+
+    public function test_an_old_admin_without_a_unit_shows_all_units_in_the_table_and_form(): void
+    {
+        $this->buatUnit();
+        $admin = User::factory()->peran(Peran::AdminPengaduan)->create(['unit_id' => null]);
+
+        $this->actingAs($this->superAdmin);
+
+        Livewire::test(ManageUsers::class)
+            ->assertSee('Semua unit')
+            ->mountAction(TestAction::make('edit')->table($admin))
+            ->assertFormFieldExists('unit_id', fn (Select $field): bool => $field->getState() === null
+                && str_starts_with($field->getPlaceholder(), 'Semua unit ('))
+            ->assertDontSee('Admin Pengaduan tanpa unit menangani seluruh yayasan.');
+    }
+
+    /**
+     * @return array<string, array{Peran}>
+     */
+    public static function peranWajibUnit(): array
+    {
+        return ['PIC Unit' => [Peran::PicUnit], 'Kepala Sekolah' => [Peran::KepalaSekolah]];
+    }
+
+    #[DataProvider('peranWajibUnit')]
+    public function test_pic_and_head_of_school_have_no_all_units_option_and_need_a_unit(Peran $peran): void
+    {
+        $this->buatUnit();
+
+        $this->actingAs($this->superAdmin);
+
+        Livewire::test(ManageUsers::class)
+            ->mountAction('create')
+            ->fillForm([
+                'name' => 'Petugas Unit',
+                'email' => 'unit@contoh.test',
+                'peran' => $peran->value,
+                'password' => 'KataSandiAwal-2026!',
+            ])
+            ->assertFormFieldExists('unit_id', fn (Select $field): bool => $field->getPlaceholder() === 'Pilih unit')
+            ->callMountedAction()
+            ->assertHasFormErrors(['unit_id' => 'required']);
+
+        $this->assertDatabaseMissing('users', ['email' => 'unit@contoh.test']);
+    }
+
+    public function test_a_wbs_only_unit_is_not_offered_and_is_rejected_on_the_server(): void
+    {
+        $unit = $this->buatUnit();
+        $admin = User::factory()->peran(Peran::AdminPengaduan)->create();
+
+        $this->actingAs($this->superAdmin);
+
+        Livewire::test(ManageUsers::class)
+            ->callAction('create', data: [
+                'name' => 'Admin VJM',
+                'email' => 'vjm@contoh.test',
+                'peran' => Peran::AdminPengaduan->value,
+                'unit_id' => $unit['vjm']->id,
+                'password' => 'KataSandiAwal-2026!',
+            ])
+            ->assertHasFormErrors(['unit_id']);
+
+        $this->assertDatabaseMissing('users', ['email' => 'vjm@contoh.test']);
+
+        $this->expectException(InvalidArgumentException::class);
+
+        try {
+            app(PengelolaDataJabatan::class)->simpanPengguna($this->superAdmin, $admin, [
+                'name' => $admin->name, 'email' => $admin->email, 'peran' => Peran::AdminPengaduan, 'unit_id' => $unit['vjm']->id,
+            ]);
+        } finally {
+            $this->assertNull($admin->refresh()->unit_id);
+        }
+    }
+
+    public function test_super_admin_turns_off_2fa_for_an_account_which_clears_its_secret_and_is_audited_and_emailed(): void
+    {
+        Mail::fake();
+        $pic = User::factory()->peran(Peran::PicUnit)->denganMfa()->create(['app_authentication_recovery_codes' => ['kode-1']]);
+
+        $this->actingAs($this->superAdmin);
+
+        Livewire::test(ManageUsers::class)
+            ->mountAction(TestAction::make('edit')->table($pic))
+            ->assertActionDataSet(['wajib_2fa' => true])
+            ->fillForm(['wajib_2fa' => false])
+            ->callMountedAction()
+            ->assertHasNoFormErrors();
+
+        $pic->refresh();
+        $this->assertFalse($pic->wajib_2fa);
+        $this->assertNull($pic->app_authentication_secret);
+        $this->assertNull($pic->app_authentication_recovery_codes);
+
+        $log = LogAudit::query()->where('aksi', AksiAudit::MengubahWajib2fa->value)->sole();
+        $this->assertSame($this->superAdmin->id, $log->user_id);
+        $this->assertSame("users:{$pic->id}", $log->objek);
+        $this->assertDatabaseHas('riwayat_pengaturan', ['log_audit_id' => $log->id, 'kolom' => 'wajib_2fa', 'nilai_lama' => 'ya', 'nilai_baru' => 'tidak']);
+        Mail::assertQueued(PemberitahuanWajib2fa::class, fn (PemberitahuanWajib2fa $surel): bool => $surel->hasTo($pic->email) && ! $surel->wajib);
+
+        $this->actingAs($pic)->get('/panel')->assertOk();
+    }
+
+    public function test_turning_2fa_back_on_forces_the_owner_to_set_it_up_again(): void
+    {
+        Mail::fake();
+        $kepala = User::factory()->peran(Peran::KepalaSekolah)->create(['wajib_2fa' => false]);
+
+        $this->actingAs($this->superAdmin);
+
+        Livewire::test(ManageUsers::class)
+            ->callAction(TestAction::make('edit')->table($kepala), data: ['wajib_2fa' => true])
+            ->assertHasNoFormErrors();
+
+        $this->assertTrue($kepala->refresh()->wajib_2fa);
+        $this->assertDatabaseHas('riwayat_pengaturan', ['kolom' => 'wajib_2fa', 'nilai_lama' => 'tidak', 'nilai_baru' => 'ya']);
+        Mail::assertQueued(PemberitahuanWajib2fa::class, fn (PemberitahuanWajib2fa $surel): bool => $surel->hasTo($kepala->email) && $surel->wajib);
+
+        $this->actingAs($kepala)->get('/panel')->assertRedirect('/panel/multi-factor-authentication/set-up');
+    }
+
+    public function test_a_new_account_requires_2fa_by_default_and_no_2fa_change_is_recorded(): void
+    {
+        Mail::fake();
+        $unit = Unit::factory()->create();
+
+        $this->actingAs($this->superAdmin);
+
+        Livewire::test(ManageUsers::class)
+            ->mountAction('create')
+            ->assertActionDataSet(['wajib_2fa' => true])
+            ->fillForm([
+                'name' => 'PIC Baru',
+                'email' => 'pic.baru@contoh.test',
+                'peran' => Peran::PicUnit->value,
+                'unit_id' => $unit->id,
+                'password' => 'KataSandiAwal-2026!',
+            ])
+            ->callMountedAction()
+            ->assertHasNoFormErrors();
+
+        $this->assertTrue(User::query()->where('email', 'pic.baru@contoh.test')->sole()->wajib_2fa);
+        $this->assertDatabaseMissing('log_audit', ['aksi' => AksiAudit::MengubahWajib2fa->value]);
+        Mail::assertNothingQueued();
+    }
+
+    public function test_the_2fa_column_and_filter_show_accounts_without_2fa(): void
+    {
+        $wajib = User::factory()->peran(Peran::KomiteEtik)->create();
+        $tidakWajib = User::factory()->peran(Peran::KomiteEtik)->create(['wajib_2fa' => false]);
+
+        $this->actingAs($this->superAdmin);
+
+        Livewire::test(ManageUsers::class)
+            ->assertTableColumnFormattedStateSet('wajib_2fa', 'Tidak wajib', $tidakWajib)
+            ->assertTableColumnFormattedStateSet('wajib_2fa', 'Wajib', $wajib)
+            ->filterTable('wajib_2fa', false)
+            ->assertCanSeeTableRecords([$tidakWajib])
+            ->assertCanNotSeeTableRecords([$wajib]);
+    }
+
+    /**
+     * @return array<string, array{Peran}>
+     */
+    public static function peranDiLuarPanel(): array
+    {
+        return [
+            'Super Admin' => [Peran::SuperAdmin],
+            'Ketua Tim WBS' => [Peran::KetuaTimWbs],
+            'Dewan Pengawas' => [Peran::DewanPengawas],
+        ];
+    }
+
+    #[DataProvider('peranDiLuarPanel')]
+    public function test_2fa_of_super_admin_and_special_roles_cannot_be_changed_from_the_panel(Peran $peran): void
+    {
+        Mail::fake();
+        $akun = $peran === Peran::SuperAdmin ? $this->superAdmin : User::factory()->peran($peran)->denganMfa()->create();
+
+        $this->expectException(PelanggaranIntegritasData::class);
+
+        try {
+            app(PengelolaDataJabatan::class)->simpanPengguna($this->superAdmin, $akun, [
+                'name' => $akun->name, 'email' => $akun->email, 'peran' => $akun->peran, 'wajib_2fa' => false,
+            ]);
+        } finally {
+            $this->assertTrue($akun->refresh()->wajib_2fa);
+            $this->assertNotNull($akun->app_authentication_secret);
+            Mail::assertNothingQueued();
+        }
     }
 }

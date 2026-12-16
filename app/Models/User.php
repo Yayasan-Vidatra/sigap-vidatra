@@ -29,6 +29,14 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
     /** @use HasFactory<UserFactory> */
     use HasFactory, InteractsWithAppAuthentication, InteractsWithAppAuthenticationRecovery, Notifiable;
 
+    /**
+     * 2FA wajib kecuali dimatikan per akun (US-26, keputusan 16-12): lewat Pengaturan untuk peran kelolaan, lewat
+     * `sigap:peran-khusus atur-2fa` untuk peran khusus.
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = ['wajib_2fa' => true];
+
     protected static function booted(): void
     {
         static::saving(function (User $user): void {
@@ -62,6 +70,7 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
             'jenis_akun' => JenisAkun::class,
             'gagal_login' => 'integer',
             'terkunci_pada' => 'datetime',
+            'wajib_2fa' => 'boolean',
         ];
     }
 

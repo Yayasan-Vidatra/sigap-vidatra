@@ -5,6 +5,7 @@ namespace Tests\Feature\Console\Commands;
 use App\Enums\AksiAudit;
 use App\Enums\Peran;
 use App\Mail\PemberitahuanPeranKhusus;
+use App\Mail\PemberitahuanWajib2fa;
 use App\Mail\TautanBuatKataSandi;
 use App\Models\LogAudit;
 use App\Models\RiwayatPengaturan;
@@ -123,14 +124,15 @@ class KelolaPeranKhususTest extends TestCase
     {
         $user = User::factory()->peran(Peran::KetuaTimWbs)->denganMfa()->create();
 
-        foreach (['beri' => 'dewan_pengawas', 'cabut' => null, 'atur-ulang-2fa' => null] as $aksi => $peran) {
-            $this->artisan('sigap:peran-khusus', array_filter(['aksi' => $aksi, 'email' => $user->email, 'peran' => $peran, ...$dasar]))
+        foreach (['beri' => 'dewan_pengawas', 'cabut' => null, 'atur-ulang-2fa' => null, 'atur-2fa' => null] as $aksi => $peran) {
+            $this->artisan('sigap:peran-khusus', array_filter(['aksi' => $aksi, 'email' => $user->email, 'peran' => $peran, '--wajib' => '0', ...$dasar]))
                 ->assertFailed();
         }
 
         $user->refresh();
         $this->assertSame(Peran::KetuaTimWbs, $user->peran);
         $this->assertNotNull($user->app_authentication_secret);
+        $this->assertTrue($user->wajib_2fa);
         $this->assertDatabaseCount('log_audit', 0);
         Mail::assertNothingQueued();
     }
@@ -204,5 +206,92 @@ class KelolaPeranKhususTest extends TestCase
         $surel->assertDontSeeInHtml('kode lacak');
         $surel->assertDontSeeInHtml('WBS-');
         $surel->assertSeeInHtml('Ketua Tim WBS (SPI)');
+    }
+
+    public function test_turning_off_2fa_of_a_wbs_role_clears_the_secret_and_is_audited_with_the_approval(): void
+    {
+        $ketua = User::factory()->peran(Peran::KetuaTimWbs)->denganMfa()->create(['app_authentication_recovery_codes' => ['kode-1']]);
+
+        $this->artisan('sigap:peran-khusus', ['aksi' => 'atur-2fa', 'email' => $ketua->email, '--wajib' => '0', ...self::DASAR])
+            ->assertSuccessful();
+
+        $ketua->refresh();
+        $this->assertFalse($ketua->wajib_2fa);
+        $this->assertNull($ketua->app_authentication_secret);
+        $this->assertNull($ketua->app_authentication_recovery_codes);
+
+        $log = LogAudit::query()->where('aksi', AksiAudit::MengubahWajib2fa->value)->sole();
+        $this->assertNull($log->user_id);
+        $this->assertSame("users:{$ketua->id}", $log->objek);
+        $riwayat = $log->riwayatPengaturan()->get()->keyBy('kolom');
+        $this->assertSame(['ya', 'tidak'], [$riwayat['wajib_2fa']->nilai_lama, $riwayat['wajib_2fa']->nilai_baru]);
+        $this->assertSame('Persetujuan Ketua Dewan Pengawas nomor 012/DP/XI/2026 tanggal 2026-11-18', $riwayat['dasar_persetujuan']->nilai_baru);
+
+        Mail::assertQueued(PemberitahuanWajib2fa::class, fn (PemberitahuanWajib2fa $surel): bool => $surel->hasTo($ketua->email)
+            && ! $surel->wajib
+            && str_contains($surel->render(), '012/DP/XI/2026'));
+
+        $this->actingAs($ketua)->get('/panel')->assertOk();
+    }
+
+    public function test_turning_2fa_back_on_forces_the_wbs_holder_to_set_it_up_again(): void
+    {
+        $ketua = User::factory()->peran(Peran::KetuaTimWbs)->create(['wajib_2fa' => false]);
+
+        $this->artisan('sigap:peran-khusus', ['aksi' => 'atur-2fa', 'email' => $ketua->email, '--wajib' => '1', ...self::DASAR])
+            ->assertSuccessful();
+
+        $this->assertTrue($ketua->refresh()->wajib_2fa);
+        Mail::assertQueued(PemberitahuanWajib2fa::class, fn (PemberitahuanWajib2fa $surel): bool => $surel->wajib);
+        $this->actingAs($ketua)->get('/panel')->assertRedirect('/panel/multi-factor-authentication/set-up');
+    }
+
+    public function test_setting_2fa_needs_a_valid_value_and_a_special_role(): void
+    {
+        $ketua = User::factory()->peran(Peran::KetuaTimWbs)->denganMfa()->create();
+        $pic = User::factory()->peran(Peran::PicUnit)->denganMfa()->create();
+
+        $this->artisan('sigap:peran-khusus', ['aksi' => 'atur-2fa', 'email' => $ketua->email, ...self::DASAR])
+            ->expectsOutputToContain('--wajib=1')
+            ->assertFailed();
+        $this->artisan('sigap:peran-khusus', ['aksi' => 'atur-2fa', 'email' => $ketua->email, '--wajib' => '1', ...self::DASAR])
+            ->expectsOutputToContain('sudah wajib 2FA')
+            ->assertFailed();
+        $this->artisan('sigap:peran-khusus', ['aksi' => 'atur-2fa', 'email' => $pic->email, '--wajib' => '0', ...self::DASAR])
+            ->assertFailed();
+
+        $this->assertTrue($pic->refresh()->wajib_2fa);
+        $this->assertNotNull($pic->app_authentication_secret);
+        $this->assertDatabaseCount('log_audit', 0);
+        Mail::assertNothingQueued();
+    }
+
+    public function test_a_new_account_can_be_granted_a_role_without_2fa_but_an_existing_one_cannot(): void
+    {
+        $this->artisan('sigap:peran-khusus', ['aksi' => 'beri', 'email' => 'pembina@contoh.test', 'peran' => 'pembina', '--nama' => 'Pak Pembina', '--tanpa-2fa' => true, ...self::DASAR])
+            ->assertSuccessful();
+
+        $pembina = User::query()->where('email', 'pembina@contoh.test')->sole();
+        $this->assertFalse($pembina->wajib_2fa);
+        $this->assertDatabaseHas('riwayat_pengaturan', ['kolom' => 'wajib_2fa', 'nilai_baru' => 'tidak']);
+
+        $lama = User::factory()->create(['peran' => null]);
+
+        $this->artisan('sigap:peran-khusus', ['aksi' => 'beri', 'email' => $lama->email, 'peran' => 'pembina', '--tanpa-2fa' => true, ...self::DASAR])
+            ->expectsOutputToContain('hanya untuk akun baru')
+            ->assertFailed();
+
+        $this->assertNull($lama->refresh()->peran);
+    }
+
+    public function test_granting_a_special_role_to_an_account_without_2fa_makes_2fa_required_again(): void
+    {
+        $komite = User::factory()->create(['peran' => null, 'wajib_2fa' => false]);
+
+        $this->artisan('sigap:peran-khusus', ['aksi' => 'beri', 'email' => $komite->email, 'peran' => 'anggota_tim_wbs', ...self::DASAR])
+            ->assertSuccessful();
+
+        $this->assertTrue($komite->refresh()->wajib_2fa);
+        $this->assertDatabaseHas('riwayat_pengaturan', ['kolom' => 'wajib_2fa', 'nilai_lama' => 'tidak', 'nilai_baru' => 'ya']);
     }
 }

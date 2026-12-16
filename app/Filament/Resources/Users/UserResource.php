@@ -15,6 +15,7 @@ use Filament\Actions\EditAction;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Utilities\Get;
@@ -24,6 +25,7 @@ use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Validation\Rules\Password;
@@ -92,10 +94,13 @@ class UserResource extends Resource
                     ->placeholder('Nonaktif (tanpa akses panel)')
                     ->required(fn (string $operation): bool => $operation === 'create')
                     ->live(),
+                // Pilihan kosong Admin Pengaduan adalah "Semua unit" (unit_id null); unit khusus WBS tidak bisa dipilih.
                 Select::make('unit_id')
                     ->label('Unit')
-                    ->options(fn (): array => Unit::query()->orderBy('nama')->pluck('nama', 'id')->all())
-                    ->helperText('Admin Pengaduan tanpa unit menangani seluruh yayasan.')
+                    ->options(fn (): array => self::pilihanUnit())
+                    ->placeholder(fn (Get $get): string => self::peran($get('peran')) === Peran::AdminPengaduan
+                        ? self::labelSemuaUnit()
+                        : 'Pilih unit')
                     ->visible(fn (Get $get): bool => self::peran($get('peran'))?->bolehUnit() ?? false)
                     ->required(fn (Get $get): bool => self::peran($get('peran'))?->wajibUnit() ?? false),
                 Select::make('jenis_akun')
@@ -118,6 +123,13 @@ class UserResource extends Resource
                     ->dehydrated(fn (?string $state): bool => filled($state))
                     ->visible(fn (Get $get): bool => self::jenisAkun($get('jenis_akun')) !== JenisAkun::Sso
                         || ! (self::peran($get('peran'))?->bolehSso() ?? false)),
+                Toggle::make('wajib_2fa')
+                    ->label('Wajib authenticator (2FA)')
+                    ->default(true)
+                    ->live()
+                    ->helperText(fn (Get $get): ?string => $get('wajib_2fa')
+                        ? null
+                        : 'Tanpa 2FA, akun ini cukup dibuka dengan kata sandi atau akun Google. 2FA yang sudah terpasang dihapus.'),
             ]);
     }
 
@@ -129,7 +141,11 @@ class UserResource extends Resource
                 TextColumn::make('name')->label('Nama')->searchable()->sortable()->wrap(),
                 TextColumn::make('email')->label('Surel')->searchable()->wrap(),
                 TextColumn::make('peran')->label('Peran')->badge()->wrap()->color('gray')->placeholder('Nonaktif')->width('190px'),
-                TextColumn::make('unit.nama')->label('Unit')->placeholder('–')->wrap()->width('140px'),
+                TextColumn::make('unit.nama')
+                    ->label('Unit')
+                    ->placeholder(fn (User $record): string => $record->isAdminYayasan() ? 'Semua unit' : '–')
+                    ->wrap()
+                    ->width('140px'),
                 TextColumn::make('jenis_akun')->label('Jenis akun')->wrap()->width('150px'),
                 IconColumn::make('terkunci_pada')
                     ->label('Terkunci')
@@ -140,6 +156,12 @@ class UserResource extends Resource
                     ->falseColor('gray')
                     ->state(fn (User $record): bool => $record->terkunci())
                     ->width('96px'),
+                TextColumn::make('wajib_2fa')
+                    ->label('2FA')
+                    ->badge()
+                    ->formatStateUsing(fn (bool $state): string => $state ? 'Wajib' : 'Tidak wajib')
+                    ->color(fn (bool $state): string => $state ? 'gray' : 'warning')
+                    ->width('110px'),
             ])
             ->defaultSort('name')
             ->filters([
@@ -152,6 +174,11 @@ class UserResource extends Resource
                     ->label('Akun terkunci')
                     ->toggle()
                     ->query(fn (Builder $query): Builder => $query->whereNotNull('terkunci_pada')),
+                TernaryFilter::make('wajib_2fa')
+                    ->label('2FA')
+                    ->placeholder('Semua')
+                    ->trueLabel('Wajib')
+                    ->falseLabel('Tidak wajib'),
             ])
             ->recordActions([
                 // Seluruh baris membuka formulir ubah; tombol ubah tampil sebagai panah seperti tabel lain.
@@ -194,6 +221,21 @@ class UserResource extends Resource
         return [
             'index' => ManageUsers::route('/'),
         ];
+    }
+
+    /**
+     * Unit yang bisa dipegang petugas, urut seperti di Pengaturan Unit; tanpa unit khusus WBS.
+     *
+     * @return array<int, string>
+     */
+    private static function pilihanUnit(): array
+    {
+        return Unit::query()->untukPengaduan()->orderBy('id')->pluck('nama', 'id')->all();
+    }
+
+    private static function labelSemuaUnit(): string
+    {
+        return 'Semua unit ('.implode(', ', self::pilihanUnit()).')';
     }
 
     private static function peran(mixed $state): ?Peran

@@ -12,8 +12,8 @@ use App\Filament\Support\WarnaPanel;
 use App\Http\Controllers\Auth\LoginGoogleController;
 use App\Http\Controllers\BukaTautanBuktiController;
 use App\Http\Controllers\UnduhLampiranController;
+use App\Http\Middleware\PastikanMfaBilaWajib;
 use Filament\Auth\MultiFactor\App\AppAuthentication;
-use Filament\Auth\MultiFactor\Http\Middleware\EnsureMultiFactorAuthenticationIsEnabled;
 use Filament\FontProviders\LocalFontProvider;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -45,10 +45,13 @@ class PanelPanelProvider extends PanelProvider
             ->multiFactorAuthentication([
                 AppAuthentication::make()->recoverable(),
             ], isRequired: true)
+            // 2FA wajib kecuali akun ber-wajib_2fa = false (keputusan 16-12); tantangan kode saat login hanya muncul
+            // bila rahasia 2FA terpasang, dan rahasia itu dihapus saat sakelar dimatikan.
+            ->multiFactorAuthenticationRequiredMiddlewareName(PastikanMfaBilaWajib::class)
             // Filament memasang middleware 2FA wajib pada route halaman. Didaftarkan juga sebagai persistent
             // agar permintaan Livewire lanjutan di halaman yang sudah terbuka ikut dialihkan bila 2FA hilang.
             ->persistentMiddleware([
-                EnsureMultiFactorAuthenticationIsEnabled::class,
+                PastikanMfaBilaWajib::class,
             ])
             ->routes(function (): void {
                 Route::get('sso/google', [LoginGoogleController::class, 'redirect'])->name('sso.google.redirect');
@@ -57,11 +60,11 @@ class PanelPanelProvider extends PanelProvider
             })
             ->authenticatedRoutes(function (): void {
                 Route::get('lampiran/{lampiran}/unduh', UnduhLampiranController::class)
-                    ->middleware(['signed', EnsureMultiFactorAuthenticationIsEnabled::class])
+                    ->middleware(['signed', PastikanMfaBilaWajib::class])
                     ->name('lampiran.unduh');
                 // Tautan Google Drive dari pelapor (revisi 20-11): diperiksa dan dicatat seperti lampiran.
                 Route::get('tautan-bukti/{tautanBukti}/buka', BukaTautanBuktiController::class)
-                    ->middleware(['signed', EnsureMultiFactorAuthenticationIsEnabled::class])
+                    ->middleware(['signed', PastikanMfaBilaWajib::class])
                     ->name('tautan-bukti.buka');
             })
             // Tampilan sesuai prototipe yang disetujui (prd/mockup/panel-*.html): menu atas, biru #1E3A9E, biru tua

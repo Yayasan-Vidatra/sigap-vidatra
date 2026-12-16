@@ -80,4 +80,18 @@ class LoginTest extends TestCase
 
         $response->assertRedirect('/panel/multi-factor-authentication/set-up');
     }
+
+    public function test_account_that_does_not_require_2fa_signs_in_with_the_password_alone(): void
+    {
+        $user = User::factory()->peran(Peran::KomiteEtik)->create(['password' => 'rahasia-panjang', 'wajib_2fa' => false]);
+
+        Livewire::test(Login::class)
+            ->fillForm(['email' => $user->email, 'password' => 'rahasia-panjang'])
+            ->call('authenticate')
+            ->assertHasNoErrors()
+            ->assertSet('userUndertakingMultiFactorAuthentication', null);
+
+        $this->assertAuthenticatedAs($user);
+        $this->get('/panel')->assertOk();
+    }
 }
