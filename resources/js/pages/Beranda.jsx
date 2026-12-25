@@ -1,202 +1,134 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
+import { NomorDarurat } from '../components/KontakDarurat';
 import TeksBerparagraf from '../components/TeksBerparagraf';
-import PublicLayout, { Tombol } from '../layouts/PublicLayout';
+import PublicLayout, { Panah, Tombol, judulBagian, judulBesar, wadah } from '../layouts/PublicLayout';
+import { contohKategori } from '../lib/contohKategori';
+import { rentangHari } from '../lib/kontak';
 
-function rentangHari({ min, maks }) {
-    return min === maks ? `${min} hari kerja` : `${min}–${maks} hari kerja`;
-}
+/** Isian kode lacak di Beranda. Kode dikirim lewat POST ke /lacak seperti halaman Lacak, tidak pernah lewat URL. */
+function LacakCepat() {
+    const { data, setData, post, processing, errors } = useForm({ kode: '' });
 
-/** Nomor telepon yang bisa diketuk; teks lain (mis. nama petugas) tetap ditampilkan tanpa tautan. */
-function tautanTelepon(kontak) {
-    const angka = kontak.replace(/[^\d+]/g, '');
-
-    return /^\+?\d{6,15}$/.test(angka) ? `tel:${angka}` : null;
-}
-
-function Ikon({ d, warna = 'currentColor', ukuran = 24, className = '' }) {
-    return (
-        <svg
-            aria-hidden="true"
-            width={ukuran}
-            height={ukuran}
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke={warna}
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className={`shrink-0 ${className}`}
-        >
-            {d}
-        </svg>
-    );
-}
-
-const judulBagian = 'text-[26px] leading-tight font-extrabold tracking-tight sm:text-4xl';
-
-function Hero() {
-    return (
-        <section className="bg-latar">
-            <div className="mx-auto flex max-w-[1200px] flex-wrap items-center gap-12 px-4 pt-12 pb-14 sm:px-6 sm:pt-14 sm:pb-16">
-                <div className="flex min-w-0 flex-[1_1_420px] flex-col gap-5">
-                    <span className="self-start rounded-full bg-pengaduan-100 px-3 py-1.5 text-xs font-bold tracking-wide text-pengaduan-700 sm:text-[13px]">
-                        PENGADUAN LAYANAN SEKOLAH
-                    </span>
-                    <h1 className="text-[34px] leading-[1.08] font-extrabold tracking-tight sm:text-5xl lg:text-[54px]">
-                        Suara Anda membantu sekolah kita jadi lebih baik.
-                    </h1>
-                    <p className="max-w-[540px] text-lg leading-relaxed text-slate-600">
-                        Sampaikan keluhan layanan di SD, SMP, SMA YPVDP, dan Pelaksana Harian. Setiap pengaduan mendapat kode lacak,
-                        sehingga Anda bisa memantau perkembangannya kapan saja.
-                    </p>
-                    <div className="flex flex-wrap gap-3">
-                        <Tombol href="/pengaduan">
-                            Kirim pengaduan
-                            <Ikon ukuran={18} d={<path d="M5 12h14M13 6l6 6-6 6" />} />
-                        </Tombol>
-                        <Tombol href="/lacak" varian="garis">
-                            Lacak pengaduan
-                        </Tombol>
-                    </div>
-                </div>
-                <div className="relative min-w-0 flex-[1_1_440px]">
-                    <picture>
-                        <source type="image/webp" srcSet="/img/foto-siswa-900.webp 900w, /img/foto-siswa-1800.webp 1800w" sizes="(min-width: 1024px) 560px, 100vw" />
-                        <img
-                            src="/img/foto-siswa-900.jpg"
-                            srcSet="/img/foto-siswa-900.jpg 900w, /img/foto-siswa-1800.jpg 1800w"
-                            sizes="(min-width: 1024px) 560px, 100vw"
-                            alt="Siswa SD YPVDP berpakaian adat dalam kegiatan sekolah"
-                            width={1800}
-                            height={1200}
-                            fetchPriority="high"
-                            className="block h-72 w-full rounded-3xl object-cover sm:h-[440px]"
-                        />
-                    </picture>
-                    <div className="absolute right-4 bottom-4 left-4 flex max-w-80 items-center gap-3 rounded-2xl bg-white px-4 py-3.5 shadow-[0_10px_30px_rgba(15,23,42,0.18)] sm:right-5 sm:bottom-5 sm:left-5">
-                        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-green-50">
-                            <Ikon ukuran={22} warna="#15803D" d={<path d="M20 6 9 17l-5-5" />} />
-                        </span>
-                        <span className="flex flex-col gap-0.5 text-[13px] text-slate-600">
-                            <span className="text-sm font-bold text-slate-900">Setiap pengaduan punya kode lacak</span>
-                            Pantau statusnya di halaman Lacak
-                        </span>
-                    </div>
-                </div>
-            </div>
-        </section>
-    );
-}
-
-function Ciri({ judul, isi }) {
-    return (
-        <div>
-            <dt className="font-bold">{judul}</dt>
-            <dd className="mt-0.5 text-slate-600">{isi}</dd>
-        </div>
-    );
-}
-
-function TentangPengaduan({ targetPengaduan }) {
-    const targetTeks = targetPengaduan
-        ? `Tanggapan awal ${rentangHari(targetPengaduan.tanggapan)}; selesai sesuai kategori, ${
-              targetPengaduan.selesai.min === targetPengaduan.selesai.maks
-                  ? rentangHari(targetPengaduan.selesai)
-                  : `paling lama ${targetPengaduan.selesai.maks} hari kerja`
-          }.`
-        : 'Sesuai kategori pengaduan.';
+    function kirim(e) {
+        e.preventDefault();
+        post('/lacak', {
+            preserveScroll: true,
+            // Verifikasi "Saya bukan robot" setelah beberapa kali gagal hanya ada di halaman Lacak.
+            onError: (galat) => galat.altcha && router.visit('/lacak'),
+        });
+    }
 
     return (
-        <section className="mx-auto max-w-[1200px] px-4 pt-16 pb-6 sm:px-6 sm:pt-[72px]">
-            <div className="mb-8 flex max-w-[680px] flex-col gap-2.5">
-                <h2 className={judulBagian}>Apa yang bisa diadukan</h2>
-                <p className="text-[17px] leading-relaxed text-slate-600">
-                    Pengaduan bisa melampirkan foto, video, dokumen, atau berkas ZIP, dan bisa dilacak sampai selesai.
-                </p>
-            </div>
-            <article className="flex flex-col gap-6 rounded-[20px] border border-pengaduan-200 bg-white p-6 sm:p-8">
-                <div className="flex items-center gap-3.5">
-                    <span className="flex size-12 items-center justify-center rounded-2xl bg-pengaduan-100">
-                        <Ikon warna="#1E3A9E" d={<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />} />
-                    </span>
-                    <div>
-                        <h3 className="text-[22px] font-extrabold">Pengaduan</h3>
-                        <p className="mt-1 text-[15px] text-slate-600">Keluhan tentang layanan sekolah</p>
-                    </div>
-                </div>
-                <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))] gap-x-8 gap-y-4 text-[15px] leading-relaxed">
-                    <Ciri judul="Contoh" isi="Fasilitas rusak, layanan administrasi, kebersihan, jadwal kegiatan, komunikasi guru dan orang tua." />
-                    <Ciri judul="Siapa yang mengadu" isi="Orang tua, siswa (dengan kontak orang tua/wali), alumni, dan masyarakat." />
-                    <Ciri judul="Identitas" isi="Nama dan satu kontak wajib diisi, agar petugas bisa menindaklanjuti." />
-                    <Ciri judul="Target waktu" isi={targetTeks} />
-                </dl>
-                <Tombol href="/pengaduan" className="self-start">
-                    Kirim pengaduan
+        <form onSubmit={kirim} noValidate className="mt-1.5 flex flex-col gap-2.5 border-t border-[#3d66c2] pt-6">
+            <label htmlFor="kode" className="font-semibold">
+                Sudah pernah mengadu? Masukkan kode lacak
+            </label>
+            <div className="flex gap-2.5">
+                <input
+                    id="kode"
+                    type="text"
+                    autoComplete="off"
+                    autoCapitalize="characters"
+                    spellCheck={false}
+                    placeholder="PGD-2612-XXXXXX"
+                    value={data.kode}
+                    onChange={(e) => setData('kode', e.target.value)}
+                    aria-invalid={errors.kode ? true : undefined}
+                    aria-describedby={errors.kode ? 'kode-galat' : undefined}
+                    className="min-h-[52px] min-w-0 flex-1 rounded-[10px] bg-white px-4 py-3 text-[17px] text-tinta uppercase placeholder:text-slate-500 focus:outline-3 focus:outline-offset-2 focus:outline-aksi"
+                />
+                <Tombol type="submit" varian="garisPutih" disabled={processing} className="shrink-0 px-6!">
+                    {processing ? 'Memeriksa…' : 'Lacak'}
                 </Tombol>
-            </article>
+            </div>
+            {errors.kode && (
+                <p id="kode-galat" role="alert" className="rounded-[10px] bg-darurat-50 px-4 py-3 text-base font-semibold text-darurat-900">
+                    {errors.kode}
+                </p>
+            )}
+        </form>
+    );
+}
+
+function Hero({ unit, targetPengaduan }) {
+    return (
+        <section className="bg-pengaduan-700 text-white lg:grid lg:grid-cols-[minmax(24px,1fr)_minmax(0,600px)_minmax(0,600px)_minmax(0,1fr)]">
+            <div className="flex flex-col gap-5 px-5 py-10 sm:px-6 lg:col-start-2 lg:px-0 lg:py-[72px] lg:pr-10">
+                <h1 className={judulBesar}>Ada yang perlu dibenahi di sekolah?</h1>
+                <p className="max-w-[520px] text-lg text-pretty text-[#dce6ff] lg:text-xl">
+                    Ceritakan kepada kami. {targetPengaduan ? `Pengaduan Anda diperiksa dalam ${rentangHari(targetPengaduan.tanggapan)}, dan` : 'Pengaduan Anda diperiksa petugas, dan'}{' '}
+                    tindak lanjutnya bisa dipantau sampai selesai.
+                </p>
+                {unit.length > 0 ? (
+                    <div className="mt-2 flex flex-col gap-3">
+                        <h2 className="font-semibold">Pengaduan ini untuk unit mana?</h2>
+                        <ul className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                            {unit.map((item) => (
+                                <li key={item.id}>
+                                    <Tombol href={`/pengaduan?unit=${item.id}`} varian="aksi" className="min-h-[60px]! w-full justify-between! px-4.5! text-left! text-lg! focus-visible:outline-white">
+                                        {item.nama}
+                                        <Panah />
+                                    </Tombol>
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+                ) : (
+                    <Tombol href="/pengaduan" varian="aksi" className="self-start focus-visible:outline-white">
+                        Buat pengaduan
+                        <Panah />
+                    </Tombol>
+                )}
+                <LacakCepat />
+            </div>
+            <picture className="relative block h-[300px] sm:h-[420px] lg:col-start-3 lg:col-end-5 lg:h-auto">
+                <source type="image/webp" srcSet="/img/foto-siswa-900.webp 900w, /img/foto-siswa-1800.webp 1800w" sizes="(min-width: 1024px) 720px, 100vw" />
+                <img
+                    src="/img/foto-siswa-900.jpg"
+                    srcSet="/img/foto-siswa-900.jpg 900w, /img/foto-siswa-1800.jpg 1800w"
+                    sizes="(min-width: 1024px) 720px, 100vw"
+                    alt="Siswa SD YPVDP berpakaian adat dalam kegiatan sekolah"
+                    width={1800}
+                    height={1200}
+                    fetchPriority="high"
+                    className="absolute inset-0 size-full object-cover object-[24%_40%]"
+                />
+            </picture>
         </section>
     );
 }
 
 /*
  * Kontak darurat per unit dari Pengaturan. Unit yang kontaknya belum diisi mendapat kalimat cadangan dari server
- * (Unit::KONTAK_DARURAT_CADANGAN), bukan ajakan menghubungi nomor yang tidak tampil.
+ * (Unit::KONTAK_DARURAT_CADANGAN), sehingga halaman tidak mengajak menghubungi nomor yang tidak tampil.
  */
 function Darurat({ kontakDarurat, unitTanpaKontakDarurat, kontakDaruratCadangan }) {
     const adaKontak = kontakDarurat.length > 0;
 
     return (
-        <section aria-labelledby="darurat" className="mx-auto max-w-[1200px] px-4 pt-6 sm:px-6">
-            <div className="flex flex-wrap items-center gap-x-8 gap-y-5 rounded-[20px] border border-darurat-200 bg-darurat-50 px-5 py-6 sm:px-7">
-                <div className="flex min-w-0 flex-[1_1_320px] items-start gap-3.5">
-                    <Ikon
-                        ukuran={28}
-                        warna="#B42318"
-                        className="mt-0.5"
-                        d={
-                            <>
-                                <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />
-                                <path d="M12 9v4M12 17h.01" />
-                            </>
-                        }
-                    />
-                    <div>
-                        <h2 id="darurat" className="text-xl font-extrabold text-darurat-900">
-                            Ada kekerasan atau bahaya di sekolah?
-                        </h2>
-                        <p className="mt-1 text-[15px] leading-relaxed text-darurat-900">
-                            Jangan menunggu. {adaKontak ? 'Hubungi kontak darurat unit di samping.' : kontakDaruratCadangan} Laporan
-                            kekerasan segera diteruskan ke Kepala Sekolah.
-                        </p>
-                    </div>
+        <section aria-labelledby="darurat" className="bg-darurat-50 text-darurat-900">
+            <div className={`${wadah} flex flex-wrap items-center gap-x-10 gap-y-3.5 py-6`}>
+                <div className="min-w-0 flex-[1_1_380px]">
+                    <h2 id="darurat" className="font-judul text-[22px] leading-tight font-bold text-balance">
+                        Ada kekerasan atau bahaya? Jangan menunggu.
+                    </h2>
+                    <p className="mt-1 text-base">
+                        {adaKontak ? 'Telepon kontak darurat unit.' : kontakDaruratCadangan} Laporan kekerasan diteruskan ke Kepala Sekolah paling
+                        lambat 1&nbsp;×&nbsp;24&nbsp;jam.
+                    </p>
                 </div>
                 {adaKontak && (
-                    <ul className="grid min-w-0 flex-[2_1_480px] grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-2.5">
-                        {kontakDarurat.map((item) => {
-                            const tel = tautanTelepon(item.kontak);
-                            const isi = (
-                                <>
-                                    <span className="block text-[13px] text-slate-600">{item.unit}</span>
-                                    <span className="text-[15px] font-bold break-words">{item.kontak}</span>
-                                </>
-                            );
-
-                            return (
-                                <li key={item.unit}>
-                                    {tel ? (
-                                        <a href={tel} className="block min-h-11 rounded-xl border border-darurat-200 bg-white px-3.5 py-3 text-slate-900 hover:bg-darurat-50">
-                                            {isi}
-                                        </a>
-                                    ) : (
-                                        <div className="min-h-11 rounded-xl border border-darurat-200 bg-white px-3.5 py-3 text-slate-900">{isi}</div>
-                                    )}
-                                </li>
-                            );
-                        })}
+                    <ul className="grid min-w-0 flex-[1_1_520px] grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-x-6 gap-y-2.5">
+                        {kontakDarurat.map((item) => (
+                            <li key={item.unit}>
+                                <span className="block text-[15px]">{item.unit}</span>
+                                <NomorDarurat kontak={item.kontak} className="text-darurat-700" />
+                            </li>
+                        ))}
                         {unitTanpaKontakDarurat.length > 0 && (
-                            <li className="min-h-11 rounded-xl border border-darurat-200 bg-white px-3.5 py-3 text-slate-900">
-                                <span className="block text-[13px] text-slate-600">{unitTanpaKontakDarurat.join(', ')}</span>
-                                <span className="text-[15px] font-bold">{kontakDaruratCadangan}</span>
+                            <li className="text-[15px]">
+                                <span className="block">{unitTanpaKontakDarurat.join(', ')}</span>
+                                <strong className="block pt-1.5">{kontakDaruratCadangan}</strong>
                             </li>
                         )}
                     </ul>
@@ -206,84 +138,153 @@ function Darurat({ kontakDarurat, unitTanpaKontakDarurat, kontakDaruratCadangan 
     );
 }
 
+function YangBisaDiadukan({ kategori, targetPengaduan }) {
+    return (
+        <section aria-labelledby="hal" className={`${wadah} flex flex-wrap items-start gap-x-[72px] gap-y-8 pt-14 pb-12 lg:pt-[100px] lg:pb-[72px]`}>
+            <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-4 text-redup">
+                <h2 id="hal" className={`${judulBagian} text-tinta`}>
+                    Yang bisa Anda adukan
+                </h2>
+                <p>Untuk orang tua, siswa, alumni, dan masyarakat. Siswa memakai kontak orang tua atau wali.</p>
+                {targetPengaduan && (
+                    <p>
+                        Semua pengaduan diselesaikan paling lama{' '}
+                        <strong className="whitespace-nowrap text-tinta">{targetPengaduan.selesai.maks} hari kerja</strong>.
+                    </p>
+                )}
+            </div>
+            <ul className="min-w-0 flex-[2_1_560px] border-t-2 border-tinta max-sm:basis-full">
+                {kategori.map((item) => (
+                    <li key={item.id} className="border-b border-garis">
+                        <Link href={`/pengaduan?kategori=${item.id}`} className="group flex items-center gap-5 py-4.5 focus-visible:outline-3 focus-visible:outline-pengaduan-700">
+                            <span className="grid min-w-0 flex-1 items-baseline gap-x-6 gap-y-0.5 sm:grid-cols-[1fr_1.2fr]">
+                                <span className="text-xl font-bold group-hover:text-pengaduan-700">{item.nama}</span>
+                                <span className="text-base text-redup">{contohKategori(item.nama)}</span>
+                            </span>
+                            <Panah ukuran={22} className="text-pengaduan-700 transition-transform group-hover:translate-x-1 motion-reduce:transition-none" />
+                        </Link>
+                    </li>
+                ))}
+            </ul>
+        </section>
+    );
+}
+
 const langkah = [
-    ['Isi formulir', 'Sekitar 5 menit dari HP. Lampirkan foto, video, atau dokumen bila ada. Draf pengaduan tersimpan otomatis.'],
-    ['Simpan kode lacak', 'Kode tampil setelah pengaduan terkirim. Unduh Bukti Lapor dalam bentuk PDF.'],
-    ['Petugas menindaklanjuti', 'Pengaduan diperiksa petugas, lalu diteruskan ke unit sekolah terkait.'],
-    ['Pantau dan balas', 'Lihat status, berkirim pesan dengan petugas, dan konfirmasi hasil lewat halaman Lacak.'],
+    ['Isi formulir', 'Sekitar 5 menit dari HP. Isian tersimpan otomatis bila terputus.'],
+    ['Simpan kode lacak', 'Kode tampil setelah terkirim, juga ada di Bukti Lapor PDF.'],
+    ['Petugas menindaklanjuti', 'Admin memeriksa, lalu unit sekolah terkait menangani.'],
+    ['Anda yang menyatakan selesai', 'Terima atau tolak hasilnya, lalu beri penilaian.'],
 ];
+
+function TandaSelesai() {
+    return (
+        <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" className="shrink-0 text-pengaduan-700">
+            <circle cx="12" cy="12" r="12" fill="currentColor" />
+            <path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+    );
+}
+
+/** Gambaran halaman Lacak dengan isi contoh, bukan data laporan. */
+function ContohLacak() {
+    return (
+        <figure className="flex min-w-0 flex-[1_1_420px] flex-col gap-3 max-sm:basis-full">
+            <div className="overflow-hidden rounded-[14px] bg-white shadow-[0_18px_50px_rgba(20,32,61,0.14)]">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-[#e1e7f2] px-6 py-5">
+                    <strong className="font-judul text-xl">Toilet lantai 2 kotor</strong>
+                    <span className="text-[15px] text-redup">SMP YPVDP</span>
+                </div>
+                <ol className="flex flex-col gap-4.5 px-6 pt-6 pb-6">
+                    <li className="flex gap-3.5">
+                        <TandaSelesai />
+                        <strong className="flex-1">Diterima</strong>
+                        <span className="text-[15px] text-redup">Senin, 08.55</span>
+                    </li>
+                    <li className="flex gap-3.5">
+                        <TandaSelesai />
+                        <strong className="flex-1">Diperiksa admin</strong>
+                        <span className="text-[15px] text-redup">Senin, 12.47</span>
+                    </li>
+                    <li className="flex gap-3.5">
+                        <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" className="shrink-0">
+                            <circle cx="12" cy="12" r="10" fill="#FFC52E" stroke="#14203D" strokeWidth="2" />
+                        </svg>
+                        <strong className="flex-1">Ditangani unit sekolah</strong>
+                        <span className="text-[15px] text-redup">Sedang berjalan</span>
+                    </li>
+                    <li className="flex gap-3.5 text-redup">
+                        <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" className="shrink-0">
+                            <circle cx="12" cy="12" r="11" fill="none" stroke="#B4BED3" strokeWidth="2" />
+                        </svg>
+                        <span className="flex-1">Menunggu konfirmasi Anda</span>
+                    </li>
+                </ol>
+                <div className="flex flex-col gap-2.5 bg-latar px-6 pt-5 pb-6 text-base leading-normal">
+                    <div className="max-w-[84%] self-start rounded-[14px] rounded-tl border border-[#e1e7f2] bg-white px-3.5 py-2.5">
+                        <span className="block text-sm text-redup">Petugas</span>
+                        Terima kasih. Jadwal pembersihan sudah ditambah menjadi tiga kali sehari.
+                    </div>
+                    <div className="max-w-[84%] self-end rounded-[14px] rounded-tr bg-pengaduan-700 px-3.5 py-2.5 text-white">Sabunnya juga sering habis.</div>
+                </div>
+            </div>
+            <figcaption className="text-[15px] text-redup">Contoh tampilan halaman Lacak.</figcaption>
+        </figure>
+    );
+}
 
 function CaraKerja() {
     return (
-        <section id="cara" className="mx-auto max-w-[1200px] scroll-mt-6 px-4 pt-20 pb-6 sm:px-6">
-            <h2 className={`${judulBagian} mb-8`}>Cara kerjanya</h2>
-            <ol className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-5">
-                {langkah.map(([judul, isi], i) => (
-                    <li key={judul} className="flex flex-col gap-2.5 rounded-[18px] bg-latar p-6">
-                        <span aria-hidden="true" className="flex size-9 items-center justify-center rounded-full bg-pengaduan-700 font-extrabold text-white">
-                            {i + 1}
-                        </span>
-                        <h3 className="text-lg font-bold">{judul}</h3>
-                        <p className="text-[15px] leading-relaxed text-slate-600">{isi}</p>
-                    </li>
-                ))}
-            </ol>
+        <section id="cara" aria-labelledby="cara-judul" className="bg-pengaduan-50">
+            <div className={`${wadah} flex flex-wrap items-center gap-x-[72px] gap-y-12 py-14 lg:py-[100px]`}>
+                <div className="flex min-w-0 flex-[1_1_420px] flex-col gap-8 max-sm:basis-full">
+                    <h2 id="cara-judul" className={judulBagian}>
+                        Pengaduan Anda tidak hilang begitu saja
+                    </h2>
+                    <ol className="flex flex-col gap-6">
+                        {langkah.map(([judul, isi], i) => (
+                            <li key={judul} className="flex gap-4.5">
+                                <span aria-hidden="true" className="w-[34px] shrink-0 font-judul text-[34px] leading-none font-extrabold text-pengaduan-700">
+                                    {i + 1}
+                                </span>
+                                <div>
+                                    <h3 className="text-[19px] font-bold">{judul}</h3>
+                                    <p className="text-redup">{isi}</p>
+                                </div>
+                            </li>
+                        ))}
+                    </ol>
+                </div>
+                <ContohLacak />
+            </div>
         </section>
     );
 }
 
 const perlindungan = [
-    [
-        'Identitas disimpan terenkripsi',
-        'Nama dan kontak Anda disandikan saat disimpan dan tidak tampil di halaman Lacak.',
-        <>
-            <rect key="a" x="4" y="11" width="16" height="10" rx="2" />
-            <path key="b" d="M8 11V7a4 4 0 0 1 8 0v4" />
-        </>,
-    ],
-    [
-        'Hanya petugas berwenang',
-        'Petugas hanya melihat pengaduan sesuai perannya; petugas unit hanya pengaduan unitnya.',
-        <>
-            <circle key="a" cx="12" cy="8" r="4" />
-            <path key="b" d="M4 21a8 8 0 0 1 16 0" />
-        </>,
-    ],
-    [
-        'Setiap pembukaan tercatat',
-        'Pembukaan pengaduan dan lampiran tercatat di log yang tidak bisa diubah atau dihapus.',
-        <path key="c" d="M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9" />,
-    ],
-    [
-        'Tanpa analitik pihak ketiga',
-        'Situs ini tidak memakai cookie iklan atau analitik pihak ketiga.',
-        <path key="d" d="M17.9 17.9A10 10 0 0 1 6.1 6.1M2 2l20 20M9.9 4.2A10 10 0 0 1 22 12a10 10 0 0 1-2.2 3.9" />,
-    ],
+    ['Nama dan kontak disandikan', 'Identitas disimpan terenkripsi dan tidak tampil di halaman Lacak.'],
+    ['Dibaca petugas terkait saja', 'Petugas unit hanya melihat pengaduan untuk unitnya.'],
+    ['Setiap pembukaan tercatat', 'Catatannya tidak bisa diubah atau dihapus oleh siapa pun.'],
+    ['Tanpa pelacak iklan', 'Situs ini tidak memakai cookie iklan atau analitik pihak ketiga.'],
 ];
 
 function Perlindungan() {
     return (
-        <section className="mx-auto max-w-[1200px] px-4 pt-20 pb-6 sm:px-6">
-            <div className="flex flex-wrap items-start gap-10">
-                <div className="flex min-w-0 flex-[1_1_360px] flex-col gap-3">
-                    <h2 className={judulBagian}>Identitas Anda terlindungi</h2>
-                    <p className="text-[17px] leading-relaxed text-slate-600">
-                        Mengadu tidak boleh membuat Anda dirugikan. Yayasan melarang tindakan balasan terhadap orang yang
-                        menyampaikan pengaduan dengan iktikad baik.
-                    </p>
-                </div>
-                <div className="grid min-w-0 flex-[2_1_560px] grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-4">
-                    {perlindungan.map(([judul, isi, ikon]) => (
-                        <div key={judul} className="flex gap-3.5 rounded-2xl border border-garis bg-white p-5">
-                            <Ikon warna="#1E3A9E" d={ikon} />
-                            <div>
-                                <h3 className="font-bold">{judul}</h3>
-                                <p className="mt-1 text-sm leading-relaxed text-slate-600">{isi}</p>
-                            </div>
-                        </div>
-                    ))}
-                </div>
+        <section aria-labelledby="aman" className={`${wadah} flex flex-col gap-10 py-14 lg:py-[100px]`}>
+            <div className="flex max-w-[720px] flex-col gap-4">
+                <h2 id="aman" className={judulBagian}>
+                    Mengadu tidak akan merugikan Anda atau anak Anda
+                </h2>
+                <p className="text-[19px] text-redup">Yayasan melarang tindakan balasan terhadap siapa pun yang mengadu dengan iktikad baik.</p>
             </div>
+            <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,250px),1fr))] gap-x-10 gap-y-7">
+                {perlindungan.map(([judul, isi]) => (
+                    <div key={judul} className="border-t-2 border-pengaduan-700 pt-3.5">
+                        <dt className="text-[19px] font-bold">{judul}</dt>
+                        <dd className="mt-1.5 text-redup">{isi}</dd>
+                    </div>
+                ))}
+            </dl>
         </section>
     );
 }
@@ -294,18 +295,20 @@ function TanyaJawab({ tanyaJawab }) {
     }
 
     return (
-        <section id="faq" className="mx-auto max-w-[1200px] px-4 pt-20 pb-20 sm:px-6">
-            <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-                <h2 className={judulBagian}>Pertanyaan yang sering diajukan</h2>
-                <Link href="/faq" className="inline-flex min-h-11 items-center font-bold text-pengaduan-700 underline underline-offset-2">
-                    Lihat semua tanya jawab
+        <section aria-labelledby="tanya" className={`${wadah} flex flex-wrap items-start gap-x-[72px] gap-y-7 pb-14 lg:pb-[100px]`}>
+            <div className="flex min-w-0 flex-[1_1_320px] flex-col items-start gap-3.5">
+                <h2 id="tanya" className={judulBagian}>
+                    Tanya jawab
+                </h2>
+                <Link href="/faq" className="inline-flex min-h-11 items-center font-bold text-pengaduan-700 underline underline-offset-4">
+                    Lihat semua pertanyaan
                 </Link>
             </div>
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,320px),1fr))] gap-4">
+            <div className="min-w-0 flex-[2_1_560px] border-t-2 border-tinta max-sm:basis-full">
                 {tanyaJawab.map((butir, i) => (
-                    <details key={butir.pertanyaan} open={i < 2} className="rounded-2xl border border-garis bg-white px-5 py-4">
-                        <summary className="flex min-h-11 cursor-pointer items-center font-bold">{butir.pertanyaan}</summary>
-                        <div className="mt-2 text-[15px] leading-relaxed">
+                    <details key={butir.pertanyaan} open={i === 0} className="border-b border-garis py-2">
+                        <summary className="min-h-11 cursor-pointer py-2.5 text-[19px] font-bold">{butir.pertanyaan}</summary>
+                        <div className="mb-3.5">
                             <TeksBerparagraf teks={butir.jawaban} />
                         </div>
                     </details>
@@ -316,23 +319,20 @@ function TanyaJawab({ tanyaJawab }) {
 }
 
 /*
- * H-01 Beranda (US-01, F-01). Sejak revisi 20-11 hanya untuk Pengaduan; kanal WBS internal tidak disebut di halaman
- * publik. Angka dan kontak tidak ditanam di kode: kontak darurat dari Pengaturan (units), target Pengaduan dari SLA
- * kategori, tanya jawab dari Pengaturan.
+ * H-01 Beranda (US-01, F-01), redesign 25-12: pelapor langsung memilih unit atau memasukkan kode lacak. Sejak revisi
+ * 20-11 hanya untuk Pengaduan; kanal internal tidak disebut di halaman publik. Angka dan kontak tidak ditanam di kode:
+ * unit, kategori, dan kontak darurat dari basis data, target dari SLA kategori, tanya jawab dari Pengaturan.
  */
-export default function Beranda({ kontakDarurat, unitTanpaKontakDarurat = [], kontakDaruratCadangan, targetPengaduan, tanyaJawab = [] }) {
+export default function Beranda({ unit = [], kategori = [], kontakDarurat, unitTanpaKontakDarurat = [], kontakDaruratCadangan, targetPengaduan, tanyaJawab = [] }) {
     return (
         <PublicLayout polos>
             <Head title="Beranda" />
-            <div className="bg-white">
-                <Hero />
-                <TentangPengaduan targetPengaduan={targetPengaduan} />
-                <Darurat kontakDarurat={kontakDarurat} unitTanpaKontakDarurat={unitTanpaKontakDarurat} kontakDaruratCadangan={kontakDaruratCadangan} />
-                <CaraKerja />
-                <Perlindungan />
-                <TanyaJawab tanyaJawab={tanyaJawab} />
-                {tanyaJawab.length === 0 && <div className="pb-20" />}
-            </div>
+            <Hero unit={unit} targetPengaduan={targetPengaduan} />
+            <Darurat kontakDarurat={kontakDarurat} unitTanpaKontakDarurat={unitTanpaKontakDarurat} kontakDaruratCadangan={kontakDaruratCadangan} />
+            {kategori.length > 0 && <YangBisaDiadukan kategori={kategori} targetPengaduan={targetPengaduan} />}
+            <CaraKerja />
+            <Perlindungan />
+            <TanyaJawab tanyaJawab={tanyaJawab} />
         </PublicLayout>
     );
 }

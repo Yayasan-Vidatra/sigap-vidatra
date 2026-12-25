@@ -4,8 +4,10 @@ namespace Tests\Feature\Http\Controllers;
 
 use App\Enums\JenisLaporan;
 use App\Enums\KedudukanTerlapor;
+use App\Enums\Peran;
 use App\Enums\StatusLaporan;
 use App\Enums\SumberLaporan;
+use App\Enums\TahapWbs;
 use App\Models\Kategori;
 use App\Models\Laporan;
 use App\Models\Pengaturan;
@@ -53,6 +55,38 @@ class WbsControllerTest extends TestCase
         $response->assertDontSee('kode akses', false)->assertDontSee('Kanal belum dibuka', false);
         $response->assertHeader('X-Robots-Tag', 'noindex, nofollow');
         $this->assertSame([], $response->headers->getCookies());
+    }
+
+    public function test_assurance_page_shows_who_reviews_a_report_and_the_current_deadlines(): void
+    {
+        Unit::factory()->create(['nama' => 'SD YPVDP', 'kontak_darurat' => '0811-1111-1111']);
+        Unit::factory()->create(['nama' => 'SMP YPVDP', 'kontak_darurat' => null]);
+        Unit::factory()->create(['nama' => 'PT Vidatra Jaya Makmur', 'khusus_wbs' => true, 'kontak_darurat' => '0833-3333-3333']);
+        Pengaturan::query()->updateOrCreate(['kunci' => TahapWbs::Telaah->kunciPengaturan()], ['nilai' => '7']);
+
+        $this->get('/wbs')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->has('penelaahan', count(KedudukanTerlapor::pilihanFormulir()))
+            ->where('tenggat.telaah', 7)
+            ->where('tenggat.investigasi', 30)
+            ->where('kontakDarurat', [['unit' => 'SD YPVDP', 'kontak' => '0811-1111-1111']])
+            ->where('jumlahUnitSekolah', 2));
+    }
+
+    /**
+     * Kalimat penelaah untuk pelapor harus sejalan dengan peran yang benar-benar bisa membuka laporan (Bagian 3.1).
+     */
+    public function test_reviewer_wording_matches_the_roles_that_can_open_the_report(): void
+    {
+        foreach (KedudukanTerlapor::cases() as $kedudukan) {
+            $timWbs = in_array(Peran::KetuaTimWbs, $kedudukan->peranPenelaah(), true);
+
+            $this->assertSame($timWbs, $kedudukan->penelaahUntukPelapor() === 'Tim WBS', $kedudukan->value);
+            $this->assertSame(! $timWbs, str_contains($kedudukan->tertutupBagi(), 'Ketua Tim WBS'), $kedudukan->value);
+            $this->assertStringContainsString('admin sistem', $kedudukan->tertutupBagi());
+        }
+
+        $this->assertSame('Dewan Pengawas', KedudukanTerlapor::SpiTimWbs->penelaahUntukPelapor());
+        $this->assertSame('Pembina', KedudukanTerlapor::Pengawas->penelaahUntukPelapor());
     }
 
     public function test_access_code_route_is_gone(): void
