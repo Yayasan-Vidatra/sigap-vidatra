@@ -23,7 +23,7 @@ export default function TautanDrive({ tautan, setuju, onChange, maks = 5, galat 
     ];
     const [tahap, setTahap] = useState(setuju ? 'isi' : 'tutup');
     const id = useId();
-    const aksen = warna === 'wbs' ? 'text-wbs-700' : 'text-pengaduan-700';
+    const aksen = warna === 'wbs' ? 'text-wbs-600' : 'text-pengaduan-700';
     const tombolUtama = warna === 'wbs' ? 'bg-wbs-700 hover:bg-wbs-600' : 'bg-pengaduan-700 hover:bg-pengaduan-800';
     const galatTautan = Object.entries(galat)
         .filter(([kunci]) => kunci === 'tautan' || kunci.startsWith('tautan.') || kunci === 'setuju_tautan')
@@ -42,13 +42,13 @@ export default function TautanDrive({ tautan, setuju, onChange, maks = 5, galat 
                 <button
                     type="button"
                     onClick={() => setTahap('peringatan')}
-                    className={`inline-flex min-h-11 items-center self-start text-[15px] font-semibold underline underline-offset-2 ${aksen}`}
+                    className={`inline-flex min-h-11 items-center self-start text-left text-[17px] font-bold underline underline-offset-2 ${aksen}`}
                     aria-expanded="false"
                 >
                     Berkas terlalu besar? Tempel tautan Google Drive
                 </button>
                 {tahap === 'kompres' && (
-                    <p role="status" className="rounded-xl border border-garis bg-latar px-4 py-3 text-sm leading-relaxed text-slate-700">
+                    <p role="status" className="rounded-xl bg-pengaduan-50 px-4 py-3 text-base text-tinta">
                         Coba kompres video dengan aplikasi di HP (misalnya pilih resolusi 720p saat menyimpan atau membagikan), atau
                         satukan beberapa berkas menjadi satu berkas ZIP, lalu unggah di atas.
                     </p>
@@ -59,11 +59,11 @@ export default function TautanDrive({ tautan, setuju, onChange, maks = 5, galat 
 
     if (tahap === 'peringatan') {
         return (
-            <section aria-labelledby={`${id}-judul`} className="flex flex-col gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 sm:p-5">
+            <section aria-labelledby={`${id}-judul`} className="flex flex-col gap-3 rounded-xl border border-amber-300 bg-amber-50 p-5">
                 <h3 id={`${id}-judul`} className="font-bold text-amber-950">
                     Sebelum menempel tautan Google Drive
                 </h3>
-                <ul className="flex list-disc flex-col gap-1.5 pl-5 text-sm leading-relaxed text-amber-950">
+                <ul className="flex list-disc flex-col gap-1.5 pl-5 text-base text-amber-950">
                     {peringatan.map((butir) => (
                         <li key={butir}>{butir}</li>
                     ))}
@@ -75,7 +75,7 @@ export default function TautanDrive({ tautan, setuju, onChange, maks = 5, galat 
                             setTahap('isi');
                             onChange(tautan.length > 0 ? tautan : [''], true);
                         }}
-                        className={`inline-flex min-h-11 items-center rounded-xl px-4 py-2.5 text-[15px] font-bold text-white ${tombolUtama}`}
+                        className={`inline-flex min-h-[52px] cursor-pointer items-center rounded-[10px] px-5 py-3 text-base font-bold text-white ${tombolUtama}`}
                     >
                         Saya mengerti
                     </button>
@@ -85,7 +85,7 @@ export default function TautanDrive({ tautan, setuju, onChange, maks = 5, galat 
                             setTahap('kompres');
                             onChange([], false);
                         }}
-                        className="inline-flex min-h-11 items-center rounded-xl border-[1.5px] border-slate-300 bg-white px-4 py-2.5 text-[15px] font-bold text-slate-700 hover:bg-slate-50"
+                        className="inline-flex min-h-[52px] cursor-pointer items-center rounded-[10px] border-[1.5px] border-tepi bg-white px-5 py-3 text-base font-bold text-tinta hover:bg-slate-50"
                     >
                         Tidak, saya kompres saja
                     </button>
@@ -95,9 +95,9 @@ export default function TautanDrive({ tautan, setuju, onChange, maks = 5, galat 
     }
 
     return (
-        <fieldset className="flex flex-col gap-2.5 rounded-2xl border border-garis bg-white p-4 sm:p-5">
-            <legend className="px-1 text-[15px] font-semibold">Tautan Google Drive</legend>
-            <p className="text-sm text-slate-600">
+        <fieldset className="flex flex-col gap-2.5 rounded-xl border border-garis bg-white p-4 sm:p-5">
+            <legend className="px-1 font-bold">Tautan Google Drive</legend>
+            <p className="text-base text-redup">
                 Paling banyak {maks} tautan, hanya dari drive.google.com atau docs.google.com. {berbagi}
             </p>
             {tautan.map((item, indeks) => (
@@ -118,7 +118,7 @@ export default function TautanDrive({ tautan, setuju, onChange, maks = 5, galat 
                     <button
                         type="button"
                         onClick={() => onChange(tautan.filter((_, i) => i !== indeks), setuju)}
-                        className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-slate-700 underline underline-offset-2"
+                        className="inline-flex min-h-11 items-center px-2 text-base font-semibold text-darurat-700 underline underline-offset-2"
                     >
                         Hapus
                     </button>
@@ -128,13 +128,13 @@ export default function TautanDrive({ tautan, setuju, onChange, maks = 5, galat 
                 <button
                     type="button"
                     onClick={() => onChange([...tautan, ''], setuju)}
-                    className={`inline-flex min-h-11 items-center self-start text-sm font-semibold underline underline-offset-2 ${aksen}`}
+                    className={`inline-flex min-h-11 items-center self-start text-base font-bold underline underline-offset-2 ${aksen}`}
                 >
                     Tambah tautan
                 </button>
             )}
             {galatTautan.length > 0 && (
-                <ul className="flex flex-col gap-1 text-sm font-medium text-rose-700">
+                <ul className="flex flex-col gap-1 text-base font-semibold text-darurat-700">
                     {[...new Set(galatTautan)].map((pesan) => (
                         <li key={pesan}>{pesan}</li>
                     ))}

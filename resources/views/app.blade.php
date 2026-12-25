@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#1E3A9E">
+    <meta name="theme-color" content="{{ request()->is('wbs', 'wbs/*') ? '#111B3A' : '#0B3B9E' }}">
     @if (request()->is('wbs', 'wbs/*'))
         {{-- Kanal WBS internal (revisi 20-11): tidak diindeks, dan tidak dicantumkan di robots.txt. --}}
         <meta name="robots" content="noindex,nofollow">
