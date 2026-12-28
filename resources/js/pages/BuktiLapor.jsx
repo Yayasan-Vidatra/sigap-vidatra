@@ -16,7 +16,7 @@ export default function BuktiLapor({ kodeLacak, judul, unit = null, target = nul
 
                 <KartuKode kode={kodeLacak}>
                     {/* Unduhan biasa (bukan kunjungan Inertia); kode lacak diambil server dari sesi, bukan dari URL. */}
-                    <Tombol href="/selesai/pdf" biasa varian="aksi" className="min-h-14! flex-[1_1_200px]">
+                    <Tombol href="/selesai/pdf" biasa varian="utama" className="min-h-14! flex-[1_1_200px]">
                         Unduh Bukti Lapor (PDF)
                     </Tombol>
                 </KartuKode>

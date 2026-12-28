@@ -19,7 +19,7 @@ function LacakCepat() {
     }
 
     return (
-        <form onSubmit={kirim} noValidate className="mt-1.5 flex flex-col gap-2.5 border-t border-[#3d66c2] pt-6">
+        <form onSubmit={kirim} noValidate className="mt-1.5 flex flex-col gap-2.5 border-t border-white/25 pt-6">
             <label htmlFor="kode" className="font-semibold">
                 Sudah pernah mengadu? Masukkan kode lacak
             </label>
@@ -35,7 +35,7 @@ function LacakCepat() {
                     onChange={(e) => setData('kode', e.target.value)}
                     aria-invalid={errors.kode ? true : undefined}
                     aria-describedby={errors.kode ? 'kode-galat' : undefined}
-                    className="min-h-[52px] min-w-0 flex-1 rounded-[10px] bg-white px-4 py-3 text-[17px] text-tinta uppercase placeholder:text-slate-500 focus:outline-3 focus:outline-offset-2 focus:outline-aksi"
+                    className="min-h-[52px] min-w-0 flex-1 rounded-[10px] bg-white px-4 py-3 text-[17px] text-tinta uppercase placeholder:text-slate-500 focus:outline-3 focus:outline-offset-2 focus:outline-white"
                 />
                 <Tombol type="submit" varian="garisPutih" disabled={processing} className="shrink-0 px-6!">
                     {processing ? 'Memeriksa…' : 'Lacak'}
@@ -50,43 +50,70 @@ function LacakCepat() {
     );
 }
 
+const FOTO = {
+    src: '/img/foto-siswa-900.jpg',
+    srcSet: '/img/foto-siswa-900.jpg 900w, /img/foto-siswa-1800.jpg 1800w',
+    webp: '/img/foto-siswa-900.webp 900w, /img/foto-siswa-1800.webp 1800w',
+};
+
+/*
+ * Panel kiri berupa kaca buram biru di atas foto. Foto hanya mengisi sisi kanan, jadi pantulannya (foto yang sama,
+ * dibalik) dipasang di belakang kaca agar warnanya menyambung. Warna kaca cukup pekat sehingga teks putih tetap
+ * terbaca di browser yang tidak mendukung backdrop-filter.
+ */
 function Hero({ unit, targetPengaduan }) {
     return (
-        <section className="bg-pengaduan-700 text-white lg:grid lg:grid-cols-[minmax(24px,1fr)_minmax(0,600px)_minmax(0,600px)_minmax(0,1fr)]">
-            <div className="flex flex-col gap-5 px-5 py-10 sm:px-6 lg:col-start-2 lg:px-0 lg:py-[72px] lg:pr-10">
-                <h1 className={judulBesar}>Ada yang perlu dibenahi di sekolah?</h1>
-                <p className="max-w-[520px] text-lg text-pretty text-[#dce6ff] lg:text-xl">
-                    Ceritakan kepada kami. {targetPengaduan ? `Pengaduan Anda diperiksa dalam ${rentangHari(targetPengaduan.tanggapan)}, dan` : 'Pengaduan Anda diperiksa petugas, dan'}{' '}
-                    tindak lanjutnya bisa dipantau sampai selesai.
-                </p>
-                {unit.length > 0 ? (
-                    <div className="mt-2 flex flex-col gap-3">
-                        <h2 className="font-semibold">Pengaduan ini untuk unit mana?</h2>
-                        <ul className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                            {unit.map((item) => (
-                                <li key={item.id}>
-                                    <Tombol href={`/pengaduan?unit=${item.id}`} varian="aksi" className="min-h-[60px]! w-full justify-between! px-4.5! text-left! text-lg! focus-visible:outline-white">
-                                        {item.nama}
-                                        <Panah />
-                                    </Tombol>
-                                </li>
-                            ))}
-                        </ul>
-                    </div>
-                ) : (
-                    <Tombol href="/pengaduan" varian="aksi" className="self-start focus-visible:outline-white">
-                        Buat pengaduan
-                        <Panah />
-                    </Tombol>
-                )}
-                <LacakCepat />
+        <section className="relative isolate overflow-hidden bg-pengaduan-900 text-white">
+            <div className="relative lg:static lg:grid lg:grid-cols-[minmax(24px,1fr)_minmax(0,600px)_minmax(0,600px)_minmax(0,1fr)]">
+                <picture aria-hidden="true">
+                    <source type="image/webp" srcSet="/img/foto-siswa-900.webp" />
+                    <img
+                        src={FOTO.src}
+                        alt=""
+                        className="absolute inset-0 -z-20 size-full -scale-y-100 object-cover object-[24%_40%] lg:right-[54%] lg:left-auto lg:w-[54%] lg:-scale-x-100 lg:scale-y-100"
+                    />
+                </picture>
+                <div aria-hidden="true" className="absolute inset-0 -z-10 border-white/25 bg-kaca/78 backdrop-blur-2xl backdrop-saturate-50 max-lg:border-b lg:right-1/2 lg:border-r" />
+                <div className="flex flex-col gap-5 px-5 py-10 sm:px-6 lg:col-start-2 lg:px-0 lg:py-[72px] lg:pr-10">
+                    <h1 className={judulBesar}>Ada yang perlu dibenahi di sekolah?</h1>
+                    <p className="max-w-[520px] text-lg text-pretty text-white/90 lg:text-xl">
+                        Ceritakan kepada kami.{' '}
+                        {targetPengaduan ? `Pengaduan Anda diperiksa dalam ${rentangHari(targetPengaduan.tanggapan)}, dan` : 'Pengaduan Anda diperiksa petugas, dan'}{' '}
+                        tindak lanjutnya bisa dipantau sampai selesai.
+                    </p>
+                    {unit.length > 0 ? (
+                        <div className="mt-2 flex flex-col gap-3">
+                            <h2 className="font-semibold">Pengaduan ini untuk unit mana?</h2>
+                            <ul className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                                {unit.map((item) => (
+                                    <li key={item.id}>
+                                        <Tombol
+                                            href={`/pengaduan?unit=${item.id}`}
+                                            varian="kaca"
+                                            className="min-h-[60px]! w-full justify-between! px-4.5! text-left! text-lg!"
+                                        >
+                                            {item.nama}
+                                            <Panah className="text-pengaduan-700" />
+                                        </Tombol>
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+                    ) : (
+                        <Tombol href="/pengaduan" varian="kaca" className="self-start">
+                            Buat pengaduan
+                            <Panah />
+                        </Tombol>
+                    )}
+                    <LacakCepat />
+                </div>
             </div>
-            <picture className="relative block h-[300px] sm:h-[420px] lg:col-start-3 lg:col-end-5 lg:h-auto">
-                <source type="image/webp" srcSet="/img/foto-siswa-900.webp 900w, /img/foto-siswa-1800.webp 1800w" sizes="(min-width: 1024px) 720px, 100vw" />
+            <picture className="relative -z-20 block h-[300px] sm:h-[420px] lg:absolute lg:inset-y-0 lg:right-0 lg:left-[46%] lg:h-auto">
+                <source type="image/webp" srcSet={FOTO.webp} sizes="(min-width: 1024px) 54vw, 100vw" />
                 <img
-                    src="/img/foto-siswa-900.jpg"
-                    srcSet="/img/foto-siswa-900.jpg 900w, /img/foto-siswa-1800.jpg 1800w"
-                    sizes="(min-width: 1024px) 720px, 100vw"
+                    src={FOTO.src}
+                    srcSet={FOTO.srcSet}
+                    sizes="(min-width: 1024px) 54vw, 100vw"
                     alt="Siswa SD YPVDP berpakaian adat dalam kegiatan sekolah"
                     width={1800}
                     height={1200}
@@ -208,7 +235,7 @@ function ContohLacak() {
                     </li>
                     <li className="flex gap-3.5">
                         <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" className="shrink-0">
-                            <circle cx="12" cy="12" r="10" fill="#FFC52E" stroke="#14203D" strokeWidth="2" />
+                            <circle cx="12" cy="12" r="10" fill="#F2CF7A" stroke="#14203D" strokeWidth="2" />
                         </svg>
                         <strong className="flex-1">Ditangani unit sekolah</strong>
                         <span className="text-[15px] text-redup">Sedang berjalan</span>

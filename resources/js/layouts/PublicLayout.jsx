@@ -2,7 +2,7 @@ import { Link } from '@inertiajs/react';
 
 /*
  * Tata letak dan komponen bersama halaman publik H-01 sampai H-08 (redesign 25-12, prd/log-deviasi.md). Pengaduan
- * memakai biru logo dengan tombol kuning; WBS memakai biru tua tanpa kuning. Semua aset (logo, huruf) dari situs
+ * memakai biru lembut dengan header putih; WBS memakai biru tua. Semua aset (logo, huruf) dari situs
  * sendiri; tidak ada domain lain, sehingga aman dipakai di halaman /wbs*.
  */
 
@@ -26,12 +26,12 @@ export const gayaIsian =
 
 const VARIAN_TOMBOL = {
     utama: 'bg-pengaduan-700 text-white hover:bg-pengaduan-800 focus-visible:outline-pengaduan-700',
-    aksi: 'bg-aksi text-tinta hover:bg-aksi-tua focus-visible:outline-tinta',
     wbs: 'bg-wbs-700 text-white hover:bg-wbs-600 focus-visible:outline-wbs-700',
     wbsBiru: 'bg-wbs-600 text-white hover:bg-wbs-700 focus-visible:outline-wbs-700',
     garis: 'border-[1.5px] border-tepi bg-white text-tinta hover:bg-slate-50 focus-visible:outline-pengaduan-700',
     garisWbs: 'border-[1.5px] border-wbs-700 bg-white text-wbs-700 hover:bg-wbs-50 focus-visible:outline-wbs-700',
     garisPutih: 'border-2 border-white bg-transparent text-white hover:bg-white/10 focus-visible:outline-white',
+    kaca: 'border border-white/60 bg-white/88 text-tinta hover:bg-white focus-visible:outline-white',
     putih: 'bg-white text-wbs-700 hover:bg-wbs-100 focus-visible:outline-white',
     bahaya: 'bg-darurat-700 text-white hover:bg-darurat-900 focus-visible:outline-darurat-700',
 };
@@ -194,10 +194,10 @@ function HeaderFormulir({ wbs, onKeluar }) {
     const kelas = 'inline-flex min-h-11 cursor-pointer items-center text-base font-semibold underline underline-offset-4';
 
     return (
-        <header className={`text-white ${wbs ? 'bg-wbs-700' : 'bg-pengaduan-700'}`}>
+        <header className={wbs ? 'bg-wbs-700 text-white' : 'border-b border-garis bg-white text-tinta'}>
             <div className={`mx-auto flex items-center justify-between gap-4 px-5 py-2.5 sm:px-6 ${LEBAR.formulir}`}>
                 <span className="flex min-h-12 min-w-0 items-center gap-3">
-                    <Logo ukuran={40} putih />
+                    <Logo ukuran={40} putih={wbs} />
                     <span className="font-judul text-[19px] leading-tight font-bold">{wbs ? 'Pelaporan Pelanggaran' : 'SIGAP Vidatra'}</span>
                 </span>
                 {onKeluar ? (

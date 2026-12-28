@@ -112,7 +112,7 @@ export function TombolLangkah({ langkah, onMundur, labelMaju, nonaktif = false, 
                     Kembali
                 </Tombol>
             )}
-            <Tombol type="submit" varian={warna === 'wbs' ? 'wbs' : 'aksi'} disabled={nonaktif} className="ml-auto min-h-14! max-w-72 flex-1 px-4!">
+            <Tombol type="submit" varian={warna === 'wbs' ? 'wbs' : 'utama'} disabled={nonaktif} className="ml-auto min-h-14! max-w-72 flex-1 px-4!">
                 {labelMaju}
             </Tombol>
         </div>

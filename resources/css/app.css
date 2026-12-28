@@ -53,9 +53,10 @@
 }
 
 /*
- * Palet halaman publik (redesign 25-12, prd/log-deviasi.md). Pengaduan: biru logo #0B3B9E dengan tombol kuning
- * #FFC52E. WBS: biru tua #111B3A tanpa kuning dan tanpa foto, agar jelas berbeda. Teks sekunder #46516E memenuhi
- * kontras 4.5:1 di atas putih dan latar.
+ * Palet halaman publik (redesign 25-12, dilembutkan 28-12, prd/log-deviasi.md). Pengaduan: biru lembut #2A4D87
+ * (turunan biru logo), header putih, dan panel kaca buram di Beranda; kuning pucat hanya penanda tahap berjalan. WBS:
+ * biru tua #111B3A tanpa foto, agar jelas berbeda. Teks sekunder #46516E memenuhi kontras 4.5:1 di atas putih dan
+ * latar.
  */
 @theme {
     --font-sans: 'Figtree', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
@@ -68,17 +69,17 @@
     --color-garis: #d5dcea;
     --color-tepi: #8390ac;
 
-    --color-aksi: #ffc52e;
-    --color-aksi-tua: #f5b50a;
+    --color-aksi: #f2cf7a;
+    --color-kaca: #1d3f78;
 
-    --color-pengaduan-50: #edf2fc;
-    --color-pengaduan-100: #e3ebfc;
-    --color-pengaduan-200: #c4cfe4;
-    --color-pengaduan-300: #a3b8e6;
-    --color-pengaduan-600: #1c4db8;
-    --color-pengaduan-700: #0b3b9e;
-    --color-pengaduan-800: #0a2f80;
-    --color-pengaduan-900: #0a2260;
+    --color-pengaduan-50: #f1f5fa;
+    --color-pengaduan-100: #e4ecf7;
+    --color-pengaduan-200: #c6d2e4;
+    --color-pengaduan-300: #a6b9d9;
+    --color-pengaduan-600: #3b62a3;
+    --color-pengaduan-700: #2a4d87;
+    --color-pengaduan-800: #213e6f;
+    --color-pengaduan-900: #172c50;
 
     --color-wbs-50: #f4f6fa;
     --color-wbs-100: #e6ecf9;
@@ -104,7 +105,7 @@ altcha-widget {
     --altcha-border-radius: 0.625rem;
     --altcha-border-width: 1.5px;
     --altcha-color-border: #8390ac;
-    --altcha-color-border-focus: #0b3b9e;
+    --altcha-color-border-focus: #2a4d87;
     --altcha-max-width: 100%;
     font-family: inherit;
 }
@@ -112,7 +113,7 @@ altcha-widget {
 altcha-widget .altcha-checkbox input {
     width: 22px;
     height: 22px;
-    accent-color: #0b3b9e;
+    accent-color: #2a4d87;
 }
 
 altcha-widget .altcha-checkbox-wrap label {
