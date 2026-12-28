@@ -44,6 +44,8 @@ class BuktiLaporController extends Controller
         return Inertia::render('BuktiLapor', [
             'kodeLacak' => $bukti['kode_lacak'],
             'judul' => $bukti['judul'] ?? null,
+            'unit' => $bukti['unit'] ?? null,
+            'target' => $bukti['target'] ?? null,
             'lampiran' => $bukti['lampiran'] ?? [],
             'masaUnduhPdfMenit' => (int) config('sigap.bukti_lapor.masa_unduh_pdf_menit'),
         ]);

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Tombol } from '../layouts/PublicLayout';
 
 /*
  * Unggah lampiran bertahap (US-04, F-04) untuk formulir publik, termasuk formulir WBS (H-04).
@@ -12,6 +13,8 @@ import { useEffect, useRef, useState } from 'react';
  *
  * onChange(idSiap, sedangMengunggah) menerima id unggahan yang sudah siap dilampirkan, dan apakah
  * masih ada unggahan yang berjalan (formulir sebaiknya menunda pengiriman).
+ *
+ * ringkas: tombol biasa tanpa area besar, untuk kotak pesan di halaman Lacak.
  */
 const FORMAT = {
     pengaduan: {
@@ -112,8 +115,9 @@ function ukuranTerbaca(byte) {
     return byte >= MB ? `${(byte / MB).toFixed(1)} MB` : `${Math.max(1, Math.round(byte / 1024))} KB`;
 }
 
-export default function UnggahLampiran({ kanal, aturan, onChange, galat, ambilToken = null }) {
+export default function UnggahLampiran({ kanal, aturan, onChange, galat, ambilToken = null, ringkas = false }) {
     const alamat = kanal === 'wbs' ? '/wbs/lampiran/unggah' : '/lampiran/unggah';
+    const wbs = kanal === 'wbs';
     const format = FORMAT[kanal] ?? FORMAT.pengaduan;
     const [daftar, setDaftar] = useState([]);
     const masukan = useRef(null);
@@ -198,34 +202,41 @@ export default function UnggahLampiran({ kanal, aturan, onChange, galat, ambilTo
 
     return (
         <div className="flex flex-col gap-3">
-            <p className="text-sm text-slate-600">
-                Paling banyak {aturan.maks_berkas} berkas, total {aturan.maks_total_mb} MB.{' '}
-                {aturan.jenis.map((jenis) => `${jenis.label} maks. ${jenis.maks_mb} MB`).join(', ')}. Format: {format.label}.
-            </p>
-
-            <input
-                ref={masukan}
-                id="lampiran"
-                type="file"
-                multiple
-                accept={format.terima}
-                onChange={pilih}
-                disabled={penuh}
-                className="sr-only"
-            />
-            <button
-                type="button"
-                onClick={() => masukan.current?.click()}
-                disabled={penuh}
-                className="self-start inline-flex min-h-11 items-center justify-center rounded-xl border-[1.5px] border-slate-300 bg-white px-4 py-2.5 font-bold text-slate-800 hover:bg-slate-100 disabled:opacity-50"
-            >
-                Pilih berkas
-            </button>
+            <input ref={masukan} id="lampiran" type="file" multiple accept={format.terima} onChange={pilih} disabled={penuh} tabIndex={-1} aria-hidden="true" className="sr-only" />
+            {ringkas ? (
+                <Tombol varian="garis" onClick={() => masukan.current?.click()} disabled={penuh} className="self-start">
+                    Pilih berkas
+                </Tombol>
+            ) : (
+                <div className="flex flex-col items-center gap-3.5 rounded-xl border-2 border-dashed border-tepi px-5 py-7 text-center">
+                    <svg
+                        aria-hidden="true"
+                        width="40"
+                        height="40"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className={wbs ? 'text-wbs-600' : 'text-pengaduan-700'}
+                    >
+                        <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" />
+                        <path d="M14 3v6h6M12 18v-6M9 15l3-3 3 3" />
+                    </svg>
+                    <Tombol varian={wbs ? 'wbsBiru' : 'utama'} onClick={() => masukan.current?.click()} disabled={penuh}>
+                        {wbs ? 'Pilih berkas' : 'Pilih foto atau berkas'}
+                    </Tombol>
+                    <span className="text-base text-redup">
+                        Paling banyak {aturan.maks_berkas} berkas, total {aturan.maks_total_mb}&nbsp;MB.
+                    </span>
+                </div>
+            )}
 
             {daftar.length > 0 && (
                 <ul className="flex flex-col gap-2">
                     {daftar.map((item) => (
-                        <li key={item.kunci} className="flex items-center gap-3 rounded-lg border border-slate-200 bg-white p-3">
+                        <li key={item.kunci} className="flex items-center gap-3 rounded-lg border border-garis bg-white p-3">
                             {item.pratinjau &&
                                 (item.video ? (
                                     <video src={item.pratinjau} muted className="size-12 shrink-0 rounded object-cover" />
@@ -233,8 +244,8 @@ export default function UnggahLampiran({ kanal, aturan, onChange, galat, ambilTo
                                     <img src={item.pratinjau} alt="" className="size-12 shrink-0 rounded object-cover" />
                                 ))}
                             <div className="flex min-w-0 flex-1 flex-col gap-1">
-                                <span className="truncate text-sm font-medium text-slate-900">{item.nama}</span>
-                                <span className="text-xs text-slate-600">{ukuranTerbaca(item.ukuran)}</span>
+                                <span className="truncate text-base font-semibold text-tinta">{item.nama}</span>
+                                <span className="text-sm text-redup">{ukuranTerbaca(item.ukuran)}</span>
                                 {item.status === 'mengunggah' && (
                                     <div
                                         className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200"
@@ -244,17 +255,17 @@ export default function UnggahLampiran({ kanal, aturan, onChange, galat, ambilTo
                                         aria-valuemax={100}
                                         aria-label={`Mengunggah ${item.nama}`}
                                     >
-                                        <div className="h-full bg-pengaduan-600 transition-all" style={{ width: `${item.progres}%` }} />
+                                        <div className={`h-full transition-all ${wbs ? 'bg-wbs-600' : 'bg-pengaduan-700'}`} style={{ width: `${item.progres}%` }} />
                                     </div>
                                 )}
-                                {item.status === 'siap' && <span className="text-xs text-pengaduan-700">Siap dikirim</span>}
-                                {item.status === 'gagal' && <span className="text-xs text-rose-700">{item.pesan}</span>}
+                                {item.status === 'siap' && <span className="text-sm font-semibold text-green-800">Siap dikirim</span>}
+                                {item.status === 'gagal' && <span className="text-sm font-semibold text-darurat-700">{item.pesan}</span>}
                             </div>
                             <button
                                 type="button"
                                 onClick={() => hapus(item)}
                                 disabled={item.status === 'mengunggah'}
-                                className="shrink-0 inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 disabled:opacity-40"
+                                className="shrink-0 inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl px-3 py-2 text-base font-semibold text-darurat-700 underline underline-offset-4 hover:bg-darurat-50 disabled:opacity-40"
                                 aria-label={`Hapus ${item.nama}`}
                             >
                                 Hapus
@@ -264,8 +275,20 @@ export default function UnggahLampiran({ kanal, aturan, onChange, galat, ambilTo
                 </ul>
             )}
 
-            {sedangMengunggah && <p className="text-sm text-slate-600">Tunggu sampai semua lampiran selesai diunggah.</p>}
-            {galat && <p className="text-sm text-rose-700">{galat}</p>}
+            {sedangMengunggah && (
+                <p role="status" className="text-base text-redup">
+                    Sedang mengunggah. Jangan tutup halaman ini.
+                </p>
+            )}
+            {galat && <p className="text-base font-semibold text-darurat-700">{galat}</p>}
+
+            <details className="text-base">
+                <summary className="min-h-11 cursor-pointer py-2.5 font-bold">Jenis dan ukuran berkas yang diterima</summary>
+                <p className="mb-2 text-redup">
+                    {ringkas && `Paling banyak ${aturan.maks_berkas} berkas, total ${aturan.maks_total_mb} MB. `}
+                    {aturan.jenis.map((jenis) => `${jenis.label} maks. ${jenis.maks_mb} MB`).join(', ')}. Format: {format.label}.
+                </p>
+            </details>
         </div>
     );
 }

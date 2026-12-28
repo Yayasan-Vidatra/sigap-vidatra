@@ -6,7 +6,7 @@ import PublicLayout, { Kartu, Tombol, gayaIsian } from '../../layouts/PublicLayo
 
 export function Galat({ id, pesan }) {
     return pesan ? (
-        <p id={id} className="text-sm font-medium text-rose-700">
+        <p id={id} className="text-base font-semibold text-darurat-700">
             {pesan}
         </p>
     ) : null;
@@ -14,7 +14,7 @@ export function Galat({ id, pesan }) {
 
 export function JudulKartu({ id, children }) {
     return (
-        <h2 id={id} className="text-[19px] font-extrabold">
+        <h2 id={id} className="font-judul text-[22px] leading-tight font-bold">
             {children}
         </h2>
     );
@@ -44,7 +44,7 @@ function useKeluarOtomatis(masaSesiMenit) {
 
 const WARNA_TAHAP = {
     selesai: 'border-pengaduan-700',
-    berjalan: 'border-amber-600',
+    berjalan: 'border-aksi',
     menunggu: 'border-slate-200',
 };
 
@@ -57,10 +57,10 @@ export function Tahapan({ tahapan }) {
                     aria-current={tahap.keadaan === 'berjalan' ? 'step' : undefined}
                     className={`flex flex-col gap-2 border-t-4 pt-3 ${WARNA_TAHAP[tahap.keadaan]}`}
                 >
-                    <span className={`text-[15px] font-bold ${tahap.keadaan === 'menunggu' ? 'text-slate-600' : ''}`}>{tahap.label}</span>
+                    <span className={`text-[15px] font-bold ${tahap.keadaan === 'menunggu' ? 'text-redup' : ''}`}>{tahap.label}</span>
                     <span
-                        className={`text-[13px] ${
-                            tahap.keadaan === 'berjalan' ? 'font-semibold text-amber-800' : 'text-slate-600'
+                        className={`text-[15px] ${
+                            tahap.keadaan === 'berjalan' ? 'font-semibold text-amber-800' : 'text-redup'
                         }`}
                     >
                         {tahap.keadaan === 'menunggu' ? 'Menunggu' : tahap.keadaan === 'berjalan' ? (tahap.waktu ?? 'Sedang berjalan') : tahap.waktu}
@@ -79,7 +79,7 @@ function Tanggapan({ batasTanggapan }) {
     return (
         <Kartu className="flex flex-col gap-4">
             <JudulKartu>Tanggapi hasil penanganan</JudulKartu>
-            <p className="text-slate-700">
+            <p className="text-redup">
                 Apakah masalah Anda sudah terselesaikan? Tanggapi paling lambat {batasTanggapan}. Tanpa tanggapan, pengaduan dianggap
                 selesai.
             </p>
@@ -143,7 +143,7 @@ function Penilaian() {
                 className="flex flex-col gap-3"
             >
                 <fieldset className="flex flex-col gap-2">
-                    <legend className="text-slate-700">
+                    <legend className="text-redup">
                         Seberapa puas Anda dengan penanganan pengaduan ini? (1 = sangat tidak puas, 5 = sangat puas)
                     </legend>
                     <div className="flex flex-wrap gap-2">
@@ -153,7 +153,7 @@ function Penilaian() {
                                 className={`flex size-12 cursor-pointer items-center justify-center rounded-xl border-[1.5px] text-lg font-bold has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-pengaduan-700 ${
                                     Number(data.nilai) === nilai
                                         ? 'border-pengaduan-700 bg-pengaduan-700 text-white'
-                                        : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-50'
+                                        : 'border-tepi bg-white text-tinta hover:bg-slate-50'
                                 }`}
                             >
                                 <input
@@ -181,7 +181,7 @@ function Penilaian() {
 /** Daftar pesan dengan petugas (dipakai Lacak Pengaduan dan Lacak WBS). */
 export function DaftarPesan({ pesan, warnaPelapor = 'bg-pengaduan-700', warnaLampiran = 'text-pengaduan-50' }) {
     if (pesan.length === 0) {
-        return <p className="text-slate-600">Belum ada pesan.</p>;
+        return <p className="text-redup">Belum ada pesan.</p>;
     }
 
     return (
@@ -189,13 +189,13 @@ export function DaftarPesan({ pesan, warnaPelapor = 'bg-pengaduan-700', warnaLam
             {pesan.map((item) => (
                 <li key={item.id} className={`flex max-w-[85%] flex-col gap-1 sm:max-w-[78%] ${item.milikPelapor ? 'items-end self-end' : 'self-start'}`}>
                     <div
-                        className={`px-4 py-3 text-[15px] leading-normal ${
-                            item.milikPelapor ? `rounded-2xl rounded-br-sm ${warnaPelapor} text-white` : 'rounded-2xl rounded-bl-sm bg-slate-100 text-slate-900'
+                        className={`px-4 py-3 text-base leading-normal ${
+                            item.milikPelapor ? `rounded-2xl rounded-br-sm ${warnaPelapor} text-white` : 'rounded-2xl rounded-bl-sm bg-slate-100 text-tinta'
                         }`}
                     >
                         <p className="break-words whitespace-pre-line">{item.isi}</p>
                         {(item.lampiran.length > 0 || item.jumlahTautan > 0) && (
-                            <ul className={`mt-2 text-sm ${item.milikPelapor ? warnaLampiran : 'text-slate-700'}`}>
+                            <ul className={`mt-2 text-sm ${item.milikPelapor ? warnaLampiran : 'text-redup'}`}>
                                 {item.lampiran.map((nama) => (
                                     <li key={nama} className="break-all">
                                         📎 {nama}
@@ -205,7 +205,7 @@ export function DaftarPesan({ pesan, warnaPelapor = 'bg-pengaduan-700', warnaLam
                             </ul>
                         )}
                     </div>
-                    <span className="text-xs text-slate-600">
+                    <span className="text-sm text-redup">
                         {item.dari} · {item.waktu}
                     </span>
                 </li>
@@ -221,14 +221,14 @@ export function KartuStatus({ status, targetSelesai = null, tahapan = [], riwaya
     return (
         <Kartu aria-labelledby="status">
             <div className="mb-5 flex flex-wrap items-center gap-3">
-                <h1 id="status" className="text-[22px] font-extrabold">
+                <h1 id="status" className="font-judul text-[28px] leading-tight font-bold">
                     {status.label}
                 </h1>
                 {targetSelesai && (
-                    <span className="rounded-full bg-amber-100 px-2.5 py-1.5 text-[13px] font-bold text-amber-900">Target selesai {targetSelesai}</span>
+                    <span className="rounded-full bg-amber-100 px-2.5 py-1.5 text-[15px] font-bold text-amber-900">Target selesai {targetSelesai}</span>
                 )}
             </div>
-            <p className="mb-5 text-slate-700">{status.penjelasan}</p>
+            <p className="mb-5 text-redup">{status.penjelasan}</p>
             {tahapan.length > 0 && <Tahapan tahapan={tahapan} />}
             {catatan.length > 0 && (
                 <div className="mt-6 flex flex-col gap-3 border-t border-garis pt-5">
@@ -236,10 +236,10 @@ export function KartuStatus({ status, targetSelesai = null, tahapan = [], riwaya
                     <ol className="flex flex-col gap-3">
                         {catatan.map((item) => (
                             <li key={item.id} className={`flex flex-col gap-0.5 border-l-2 pl-3 ${warnaGaris}`}>
-                                <span className="text-sm text-slate-600">
+                                <span className="text-sm text-redup">
                                     {item.status} · {item.waktu}
                                 </span>
-                                <p className="text-slate-800">{item.catatan}</p>
+                                <p className="text-tinta">{item.catatan}</p>
                             </li>
                         ))}
                     </ol>
@@ -272,7 +272,7 @@ function Pesan({ pesan, bolehKirimPesan, aturanLampiran, maksTautan, berbagiDriv
             <DaftarPesan pesan={pesan} />
 
             {!bolehKirimPesan ? (
-                <p className="rounded-xl border border-garis bg-latar px-4 py-3 text-slate-700">
+                <p className="rounded-xl border border-garis bg-latar px-4 py-3 text-redup">
                     Laporan sudah ditutup. Bila ada masalah baru, silakan buat pengaduan baru.
                 </p>
             ) : (
@@ -293,6 +293,7 @@ function Pesan({ pesan, bolehKirimPesan, aturanLampiran, maksTautan, berbagiDriv
                     <UnggahLampiran
                         key={kunciUnggah}
                         kanal="pengaduan"
+                        ringkas
                         aturan={aturanLampiran}
                         onChange={(id, berjalan) => {
                             form.setData('lampiran', id);
@@ -322,7 +323,7 @@ export function Info({ label, children }) {
     return (
         <div>
             <div>{label}</div>
-            <div className="text-[15px] font-bold text-slate-900">{children}</div>
+            <div className="text-[15px] font-bold text-tinta">{children}</div>
         </div>
     );
 }
@@ -346,10 +347,10 @@ export default function Detail(props) {
             <div className="flex flex-col gap-6">
                 <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-garis bg-white px-5 py-5 sm:px-7">
                     <div className="flex min-w-0 flex-col gap-1">
-                        <span className="text-sm text-slate-600">Kode lacak</span>
-                        <span className="text-2xl font-extrabold tracking-wide break-all sm:text-[26px]">{kodeLacak}</span>
+                        <span className="text-sm text-redup">Kode lacak</span>
+                        <span className="font-judul text-[26px] leading-tight font-bold tracking-wide break-all">{kodeLacak}</span>
                     </div>
-                    <div className="flex flex-wrap gap-x-7 gap-y-2 text-sm text-slate-600">
+                    <div className="flex flex-wrap gap-x-7 gap-y-2 text-sm text-redup">
                         {unit && <Info label="Unit">{unit}</Info>}
                         {kategori && <Info label="Kategori">{kategori}</Info>}
                         <Info label="Dikirim">{dibuatPada}</Info>
@@ -370,7 +371,7 @@ export default function Detail(props) {
                 {bolehMenanggapi && <Tanggapan batasTanggapan={batasTanggapan} />}
                 {bolehMenilai && <Penilaian />}
                 {penilaian && (
-                    <p className="rounded-2xl border border-garis bg-white px-5 py-4 text-slate-700">
+                    <p className="rounded-2xl border border-garis bg-white px-5 py-4 text-redup">
                         Penilaian Anda: <strong>{penilaian} dari 5</strong>. Terima kasih.
                     </p>
                 )}
@@ -380,7 +381,7 @@ export default function Detail(props) {
 
                     <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-4">
                         <Kartu as="div" className="flex flex-col gap-2 sm:p-6">
-                            <h2 className="text-[17px] font-extrabold">Pengaduan Anda</h2>
+                            <h2 className="text-lg font-bold">Pengaduan Anda</h2>
                             <p className="text-[15px] font-semibold break-words">{judul}</p>
                         </Kartu>
                         <PengingatKeluar masaSesiMenit={masaSesiMenit} />

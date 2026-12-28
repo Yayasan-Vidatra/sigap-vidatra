@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\JenisLaporan;
 use App\Models\Kategori;
 use App\Models\Pengaturan;
 use App\Models\Unit;
@@ -9,7 +10,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * H-01 Beranda (US-01, F-01). Kontak darurat diambil dari units.kontak_darurat yang diisi lewat
+ * H-01 Beranda (US-01, F-01). Unit dan kategori menjadi pintu masuk ke formulir (redesign 25-12). Kontak darurat diambil dari units.kontak_darurat yang diisi lewat
  * Pengaturan, target waktu Pengaduan dari SLA kategori, dan tanya jawab dari
  * Pengaturan, bukan ditanam di kode (aturan proyek no. 7).
  */
@@ -21,6 +22,8 @@ class BerandaController extends Controller
     public function __invoke(): Response
     {
         return Inertia::render('Beranda', [
+            'unit' => Unit::query()->untukPengaduan()->where('aktif', true)->orderBy('id')->get(['id', 'nama']),
+            'kategori' => Kategori::query()->dipilih(JenisLaporan::Pengaduan)->get(['id', 'nama']),
             'kontakDarurat' => Unit::query()
                 ->untukPengaduan()
                 ->where('aktif', true)

@@ -9,7 +9,7 @@ export default function TeksBerparagraf({ teks }) {
         .filter(Boolean);
 
     return (
-        <div className="flex flex-col gap-3 text-slate-700">
+        <div className="flex flex-col gap-3 text-redup">
             {blok.map((bagian, i) => {
                 const baris = bagian.split('\n').map((b) => b.trim());
                 const pembuka = baris.filter((b) => !b.startsWith('- '));

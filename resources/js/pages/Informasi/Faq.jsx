@@ -1,6 +1,6 @@
 import { Head, Link } from '@inertiajs/react';
 import TeksBerparagraf from '../../components/TeksBerparagraf';
-import PublicLayout from '../../layouts/PublicLayout';
+import PublicLayout, { judulHalaman } from '../../layouts/PublicLayout';
 
 export default function Faq({ pertanyaan, targetPengaduan }) {
     return (
@@ -9,22 +9,22 @@ export default function Faq({ pertanyaan, targetPengaduan }) {
 
             <div className="flex flex-col gap-6">
                 <header className="flex flex-col gap-2">
-                    <h1 className="text-xl font-bold sm:text-2xl">Tanya Jawab (FAQ)</h1>
-                    <p className="text-slate-600">Jawaban singkat tentang cara mengadu, melacak pengaduan, dan kerahasiaan.</p>
+                    <h1 className={judulHalaman}>Tanya jawab</h1>
+                    <p className="text-redup">Jawaban singkat tentang cara mengadu, melacak pengaduan, dan kerahasiaan.</p>
                 </header>
 
                 {pertanyaan.length === 0 ? (
-                    <p className="rounded-2xl border border-garis bg-white p-5 sm:p-7 text-slate-600">
+                    <p className="rounded-2xl border border-garis bg-white p-5 sm:p-7 text-redup">
                         Tanya jawab sedang disiapkan.
                     </p>
                 ) : (
                     <section className="flex flex-col gap-3">
                         {pertanyaan.map((butir, i) => (
-                            <details key={i} className="group rounded-xl border border-slate-200 bg-white p-4" open={i === 0}>
-                                <summary className="flex min-h-11 cursor-pointer list-none items-center font-semibold text-slate-900 marker:hidden">
+                            <details key={i} className="group rounded-2xl border border-garis bg-white px-5 py-3 sm:px-7" open={i === 0}>
+                                <summary className="flex min-h-11 cursor-pointer list-none items-center text-lg font-bold marker:hidden">
                                     <span className="flex items-start justify-between gap-3">
                                         {butir.pertanyaan}
-                                        <span aria-hidden="true" className="text-slate-400 group-open:rotate-45">
+                                        <span aria-hidden="true" className="text-redup group-open:rotate-45">
                                             +
                                         </span>
                                     </span>
@@ -38,15 +38,15 @@ export default function Faq({ pertanyaan, targetPengaduan }) {
                 )}
 
                 <section className="flex flex-col gap-3 rounded-2xl border border-garis bg-white p-5 sm:p-7">
-                    <h2 className="text-lg font-extrabold">Target waktu penanganan</h2>
-                    <p className="text-sm text-slate-600">Dihitung dalam hari kerja (Senin sampai Jumat).</p>
+                    <h2 className="font-judul text-[22px] leading-tight font-bold">Target waktu penanganan</h2>
+                    <p className="text-redup">Dihitung dalam hari kerja (Senin sampai Jumat).</p>
 
                     {targetPengaduan.length === 0 ? (
-                        <p className="text-slate-600">Belum ada kategori pengaduan.</p>
+                        <p className="text-redup">Belum ada kategori pengaduan.</p>
                     ) : (
                         <div className="overflow-x-auto">
                             <table className="w-full text-left text-sm">
-                                <thead className="text-slate-500">
+                                <thead className="text-redup">
                                     <tr>
                                         <th className="py-2 pr-3 font-medium">Kategori</th>
                                         <th className="py-2 pr-3 font-medium">Tanggapan awal</th>
@@ -67,9 +67,9 @@ export default function Faq({ pertanyaan, targetPengaduan }) {
                     )}
                 </section>
 
-                <p className="text-sm text-slate-600">
+                <p className="text-base text-redup">
                     Baca juga{' '}
-                    <Link href="/privasi" className="font-medium text-pengaduan-700 hover:underline">
+                    <Link href="/privasi" className="font-medium text-pengaduan-700 underline underline-offset-4">
                         Kebijakan Privasi
                     </Link>
                     .

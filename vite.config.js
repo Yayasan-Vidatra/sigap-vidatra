@@ -4,8 +4,8 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 
 /*
- * Huruf Plus Jakarta Sans disimpan di resources/fonts dan dimuat lewat app.css (tanpa layanan huruf luar), agar
- * halaman /wbs* tidak memanggil domain lain.
+ * Huruf disimpan di resources/fonts dan dimuat lewat app.css dan theme.css (tanpa layanan huruf luar), agar halaman
+ * /wbs* tidak memanggil domain lain.
  */
 export default defineConfig({
     plugins: [

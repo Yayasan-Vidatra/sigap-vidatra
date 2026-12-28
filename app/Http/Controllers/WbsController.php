@@ -52,7 +52,31 @@ class WbsController extends Controller
                 'surat' => Pengaturan::nilai(Pengaturan::WBS_SALURAN_SURAT),
             ],
             'kontakBantuan' => Pengaturan::kontakBantuan(),
+            // Matriks penerima (Bagian 3.1) dan tenggat ditampilkan sebelum melapor (redesign 25-12).
+            'penelaahan' => KedudukanTerlapor::ringkasanUntukPelapor(),
+            'tenggat' => TahapWbs::salinan(),
+            ...self::kontakDarurat(),
         ]);
+    }
+
+    /**
+     * Kontak darurat unit sekolah dari Pengaturan, beserta kalimat cadangan untuk unit yang belum mengisinya.
+     *
+     * @return array{kontakDarurat: list<array{unit: string, kontak: string}>, jumlahUnitSekolah: int, kontakDaruratCadangan: string}
+     */
+    private static function kontakDarurat(): array
+    {
+        $unit = Unit::query()->untukPengaduan()->where('aktif', true)->orderBy('id')->get(['nama', 'kontak_darurat']);
+
+        return [
+            'kontakDarurat' => $unit
+                ->filter(fn (Unit $unit): bool => filled($unit->kontak_darurat))
+                ->map(fn (Unit $unit): array => ['unit' => $unit->nama, 'kontak' => $unit->kontak_darurat])
+                ->values()
+                ->all(),
+            'jumlahUnitSekolah' => $unit->count(),
+            'kontakDaruratCadangan' => Unit::KONTAK_DARURAT_CADANGAN,
+        ];
     }
 
     /**
@@ -88,17 +112,8 @@ class WbsController extends Controller
             'kedudukan' => collect(KedudukanTerlapor::pilihanFormulir())
                 ->map(fn (KedudukanTerlapor $kedudukan): array => ['value' => $kedudukan->value, 'label' => $kedudukan->getLabel()])
                 ->all(),
-            'kontakDarurat' => Unit::query()
-                ->untukPengaduan()
-                ->where('aktif', true)
-                ->whereNotNull('kontak_darurat')
-                ->where('kontak_darurat', '!=', '')
-                ->orderBy('id')
-                ->get(['nama', 'kontak_darurat'])
-                ->map(fn (Unit $unit): array => ['unit' => $unit->nama, 'kontak' => $unit->kontak_darurat])
-                ->all(),
-            'jumlahUnitSekolah' => Unit::query()->untukPengaduan()->where('aktif', true)->count(),
-            'kontakDaruratCadangan' => Unit::KONTAK_DARURAT_CADANGAN,
+            ...self::kontakDarurat(),
+            'penelaahan' => KedudukanTerlapor::ringkasanUntukPelapor(),
             'targetTelaah' => TahapWbs::Telaah->hariKerja(),
             'kataKunciKekerasan' => config('sigap.wbs.kata_kunci_kekerasan'),
             'maksTerlapor' => (int) config('sigap.wbs.maks_terlapor'),

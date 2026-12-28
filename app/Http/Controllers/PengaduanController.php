@@ -111,6 +111,11 @@ class PengaduanController extends Controller
         return redirect()->route('bukti-lapor')->with('bukti_lapor', [
             'kode_lacak' => $laporan->kode_lacak,
             'judul' => $laporan->judul,
+            'unit' => $laporan->unit?->nama,
+            'target' => $laporan->kategori === null ? null : [
+                'tanggapan' => $laporan->kategori->sla_tanggapan_hari,
+                'selesai' => $laporan->kategori->sla_hari,
+            ],
             'lampiran' => $laporan->lampiran()->get()->map(fn (Lampiran $lampiran): string => $lampiran->nama_asli)->all(),
         ]);
     }

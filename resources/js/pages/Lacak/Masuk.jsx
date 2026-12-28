@@ -1,10 +1,7 @@
 import { Head, Link, useForm } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import Altcha from '../../components/Altcha';
-import PublicLayout from '../../layouts/PublicLayout';
-
-const gayaIsian =
-    'w-full min-h-12 rounded-xl border-[1.5px] border-slate-300 bg-white px-3.5 py-3 text-base text-slate-900 focus:border-pengaduan-600 focus:outline-none focus:ring-2 focus:ring-pengaduan-600/30 aria-invalid:border-rose-500';
+import PublicLayout, { Kolom, Tombol, gayaIsian, judulHalaman } from '../../layouts/PublicLayout';
 
 /*
  * H-06 Lacak Laporan untuk pengaduan. Kode tidak ada dan kode salah mendapat pesan yang sama dari server. Setelah 5
@@ -32,27 +29,20 @@ export default function Masuk({ perluCaptcha, sisaJeda, pesan }) {
     }
 
     return (
-        <PublicLayout>
+        <PublicLayout lebar="sempit">
             <Head title="Lacak Laporan" />
 
-            <div className="mx-auto flex max-w-lg flex-col gap-2">
-                <h1 className="text-[28px] leading-tight font-extrabold tracking-tight sm:text-[34px]">Lacak Laporan</h1>
-                <p className="text-slate-600">
-                    Masukkan kode lacak dari bukti lapor untuk melihat status, riwayat, dan pesan dari petugas.
-                </p>
-            </div>
+            <h1 className={judulHalaman}>Lacak pengaduan Anda</h1>
+            <p className="mt-2 text-redup">Masukkan kode lacak dari Bukti Lapor untuk melihat status dan membalas pesan petugas.</p>
 
-            <form onSubmit={kirim} noValidate className="mx-auto mt-6 flex max-w-lg flex-col gap-5 rounded-2xl border border-garis bg-white p-5 sm:p-7">
+            <form onSubmit={kirim} noValidate className="mt-6 flex flex-col gap-5 rounded-2xl border border-garis bg-white p-5 sm:p-8">
                 {pesan && (
-                    <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                    <p role="status" className="rounded-[10px] bg-amber-50 px-4 py-3 text-base text-amber-950">
                         {pesan}
                     </p>
                 )}
 
-                <div className="flex flex-col gap-1.5">
-                    <label htmlFor="kode" className="font-medium text-slate-800">
-                        Kode lacak
-                    </label>
+                <Kolom id="kode" label="Kode lacak" galat={errors.kode}>
                     <input
                         id="kode"
                         name="kode"
@@ -60,41 +50,31 @@ export default function Masuk({ perluCaptcha, sisaJeda, pesan }) {
                         autoComplete="off"
                         autoCapitalize="characters"
                         spellCheck={false}
-                        placeholder="PGD-2611-XXXXXX"
+                        placeholder="PGD-2612-XXXXXX"
                         value={data.kode}
                         onChange={(e) => setData('kode', e.target.value)}
                         aria-invalid={errors.kode ? true : undefined}
                         aria-describedby={errors.kode ? 'kode-galat' : undefined}
-                        className={`${gayaIsian} font-mono uppercase tracking-wider`}
+                        className={`${gayaIsian} uppercase`}
                     />
-                    {errors.kode && (
-                        <p id="kode-galat" className="text-sm text-rose-700">
-                            {errors.kode}
-                        </p>
-                    )}
-                </div>
+                </Kolom>
 
                 {perluCaptcha && (
                     <div className="flex flex-col gap-2">
-                        <p className="text-sm text-slate-700">Terlalu banyak percobaan. Selesaikan verifikasi berikut.</p>
+                        <p className="text-base text-redup">Terlalu banyak percobaan. Selesaikan verifikasi berikut.</p>
                         <Altcha onChange={(payload) => setData('altcha', payload)} galat={errors.altcha} />
                     </div>
                 )}
 
-                <button
-                    type="submit"
-                    disabled={processing || jeda > 0}
-                    className="inline-flex min-h-11 items-center justify-center rounded-xl bg-pengaduan-700 px-5 py-3 font-bold text-white hover:bg-pengaduan-800 disabled:cursor-not-allowed disabled:bg-slate-400"
-                >
+                <Tombol type="submit" disabled={processing || jeda > 0} className="min-h-14">
                     {jeda > 0 ? `Coba lagi dalam ${jeda} detik` : processing ? 'Memeriksa…' : 'Lacak'}
-                </button>
+                </Tombol>
 
-                <p className="text-sm text-slate-600">
+                <p className="text-base text-redup">
                     Belum punya kode lacak?{' '}
-                    <Link href="/pengaduan" className="font-medium text-pengaduan-700 hover:underline">
+                    <Link href="/pengaduan" className="font-semibold text-pengaduan-700 underline underline-offset-4">
                         Buat pengaduan
                     </Link>
-                    .
                 </p>
             </form>
         </PublicLayout>

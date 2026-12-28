@@ -143,6 +143,50 @@ enum KedudukanTerlapor: string implements HasLabel
     }
 
     /**
+     * Kolom "Penelaah dan investigator" Bagian 3.1 dalam kalimat untuk pelapor.
+     */
+    public function penelaahUntukPelapor(): string
+    {
+        return match ($this) {
+            self::GuruPegawai, self::Pengurus, self::TidakTahu, self::LainLain => 'Tim WBS',
+            self::SpiTimWbs => 'Dewan Pengawas',
+            self::Pengawas => 'Pembina',
+            self::Pembina => 'Anggota Pembina yang tidak terlibat',
+        };
+    }
+
+    /**
+     * Pihak yang tidak bisa membuka laporan dengan kedudukan ini, untuk pelapor (Bagian 3.1; Super Admin tidak pernah
+     * bisa membaca isi WBS).
+     */
+    public function tertutupBagi(): string
+    {
+        return match ($this) {
+            self::GuruPegawai, self::TidakTahu, self::LainLain => 'Orang yang dilaporkan dan admin sistem',
+            self::Pengurus => 'Pengurus dan admin sistem',
+            self::SpiTimWbs => 'Ketua Tim WBS dan admin sistem',
+            self::Pengawas => 'Ketua Tim WBS, Pengawas, dan admin sistem',
+            self::Pembina => 'Ketua Tim WBS, Pembina yang dilaporkan, dan admin sistem',
+        };
+    }
+
+    /**
+     * Ringkasan matriks penerima untuk halaman WBS: siapa yang menelaah, menerima hasil, dan tidak bisa membuka laporan.
+     *
+     * @return list<array{value: string, label: string, penelaah: string, hasil: string, tertutup: string}>
+     */
+    public static function ringkasanUntukPelapor(): array
+    {
+        return array_map(fn (self $kedudukan): array => [
+            'value' => $kedudukan->value,
+            'label' => $kedudukan->getLabel(),
+            'penelaah' => $kedudukan->penelaahUntukPelapor(),
+            'hasil' => $kedudukan->penerimaHasil(),
+            'tertutup' => $kedudukan->tertutupBagi(),
+        ], self::pilihanFormulir());
+    }
+
+    /**
      * Nilai kedudukan yang laporannya boleh dibuka peran tertentu.
      *
      * @return list<string>

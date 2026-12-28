@@ -3,7 +3,7 @@ import 'altcha/i18n/id';
 import { useEffect, useRef } from 'react';
 
 /*
- * CAPTCHA ALTCHA (proof-of-work) untuk formulir publik: Pengaduan sekarang, WBS (H-04) nanti.
+ * CAPTCHA ALTCHA (proof-of-work) untuk formulir publik: Pengaduan, WBS, dan Lacak.
  * Tantangan diambil dari server sendiri (/altcha/tantangan) tanpa sesi atau cookie; tidak ada
  * skrip, logo, atau tautan pihak ketiga. Pengumpulan sinyal interaksi (HIS) dimatikan karena
  * hanya dipakai layanan ALTCHA Sentinel yang tidak kita pakai.
@@ -73,7 +73,7 @@ export default function Altcha({ onChange, galat, id = 'altcha' }) {
                 </p>
             )}
             {galat && (
-                <p id={`${id}-galat`} className="text-sm text-rose-700">
+                <p id={`${id}-galat`} className="text-base font-semibold text-darurat-700">
                     {galat}
                 </p>
             )}

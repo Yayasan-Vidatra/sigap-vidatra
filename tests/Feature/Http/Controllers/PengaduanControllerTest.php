@@ -77,6 +77,8 @@ class PengaduanControllerTest extends TestCase
         $laporan = Laporan::query()->sole();
         $response->assertRedirect(route('bukti-lapor'));
         $response->assertSessionHas('bukti_lapor.kode_lacak', $laporan->kode_lacak);
+        $response->assertSessionHas('bukti_lapor.unit', $laporan->unit->nama);
+        $response->assertSessionHas('bukti_lapor.target', ['tanggapan' => $laporan->kategori->sla_tanggapan_hari, 'selesai' => $laporan->kategori->sla_hari]);
         $this->assertMatchesRegularExpression('/^PGD-\d{4}-[23456789A-HJKMNP-Z]{6}$/', $laporan->kode_lacak);
         $this->assertSame(JenisLaporan::Pengaduan, $laporan->jenis);
         $this->assertSame(SumberLaporan::Laman, $laporan->sumber);
