@@ -753,6 +753,21 @@ select.fi-select-input,
     padding-inline: 4px;
 }
 
+/* Jarak tepi tabel sejajar dengan kotak cari dan pagination. */
+@media (min-width: 760px) {
+    .sigap-tabel .fi-ta-row .fi-ta-actions { padding-inline: 4px 14px; }
+}
+@media (min-width: 1280px) {
+    .sigap-tabel .fi-ta-cell:first-of-type .fi-ta-text,
+    .sigap-tabel .fi-ta-header-cell:first-of-type { padding-inline-start: 24px; }
+    .sigap-tabel .fi-ta-row .fi-ta-actions { padding-inline: 4px 24px; }
+    .sigap-tabel .fi-ta-filters-above-content-ctn,
+    .sigap-tabel .fi-ta-filter-indicators { padding-inline: 24px; }
+    .sigap-tabel .fi-ta-header-cell-kode-lacak { width: 168px !important; }
+    .sigap-tabel .fi-ta-header-cell-panah { width: 48px !important; }
+    .sigap-tabel .fi-ta-cell-panah .fi-ta-icon { padding-inline: 4px 24px; }
+}
+
 /* Pagination: "Menampilkan x–y dari z", tombol halaman, lalu pilihan per halaman. */
 .sigap-tabel .fi-pagination,
 .fi-pagination {
