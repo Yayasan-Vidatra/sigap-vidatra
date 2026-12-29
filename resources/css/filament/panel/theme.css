@@ -694,7 +694,7 @@ select.fi-select-input,
 
 /*
  * Di bawah 1280 px lebar kolom pendek dipersempit agar kolom judul atau jenis pelanggaran tetap lega sampai tabel
- * berganti menjadi kartu (900 px untuk pengaduan, 1000 px untuk WBS).
+ * berganti menjadi kartu (1024 px untuk pengaduan, 1000 px untuk WBS).
  */
 @media (max-width: 1279.98px) {
     .sigap-tabel-pengaduan .fi-ta-header-cell-kode-lacak { width: 150px !important; }
@@ -751,6 +751,46 @@ select.fi-select-input,
     position: relative;
     z-index: 1;
     padding-inline: 4px;
+}
+
+/* Jarak tepi tabel sejajar dengan kotak cari dan pagination. */
+@media (min-width: 760px) {
+    .sigap-tabel .fi-ta-row .fi-ta-actions { padding-inline: 4px 14px; }
+}
+@media (min-width: 1280px) {
+    .sigap-tabel .fi-ta-cell:first-of-type .fi-ta-text,
+    .sigap-tabel .fi-ta-header-cell:first-of-type { padding-inline-start: 24px; }
+    .sigap-tabel .fi-ta-row .fi-ta-actions { padding-inline: 4px 24px; }
+    .sigap-tabel .fi-ta-filters-above-content-ctn,
+    .sigap-tabel .fi-ta-filter-indicators { padding-inline: 24px; }
+    .sigap-tabel .fi-ta-header-cell-kode-lacak { width: 168px !important; }
+    .sigap-tabel .fi-ta-header-cell-panah { width: 48px !important; }
+    .sigap-tabel .fi-ta-cell-panah .fi-ta-icon { padding-inline: 4px 24px; }
+}
+
+/* Kolom tabel pengaduan dipersempit bertahap agar kolom judul tetap terbaca. */
+@media (min-width: 1024px) and (max-width: 1179.98px) {
+    .sigap-tabel-pengaduan .fi-ta-header-cell-label\.nama,
+    .sigap-tabel-pengaduan .fi-ta-cell-label\.nama { display: none; }
+}
+@media (min-width: 1180px) and (max-width: 1279.98px) {
+    .sigap-tabel-pengaduan .fi-ta-header-cell-label\.nama { width: 104px !important; }
+}
+@media (min-width: 1280px) and (max-width: 1439.98px) {
+    .sigap-tabel-pengaduan .fi-ta-header-cell-unit\.nama { width: 100px !important; }
+    .sigap-tabel-pengaduan .fi-ta-header-cell-kategori\.nama { width: 116px !important; }
+    .sigap-tabel-pengaduan .fi-ta-header-cell-status { width: 140px !important; }
+    .sigap-tabel-pengaduan .fi-ta-header-cell-label\.nama { width: 110px !important; }
+    .sigap-tabel-pengaduan .fi-ta-header-cell-prioritas { width: 94px !important; }
+    .sigap-tabel-pengaduan .fi-ta-header-cell-batas-waktu { width: 100px !important; }
+    .sigap-tabel-pengaduan .fi-ta-header-cell-dibuat-pada { width: 96px !important; }
+}
+.sigap-tabel a.fi-ta-col:focus-visible {
+    outline: 2px solid var(--primary-600);
+    outline-offset: -2px;
+}
+.dark .sigap-tabel a.fi-ta-col:focus-visible {
+    outline-color: var(--primary-300);
 }
 
 /* Pagination: "Menampilkan x–y dari z", tombol halaman, lalu pilihan per halaman. */
@@ -860,10 +900,12 @@ select.fi-select-input,
 
 /*
  * Daftar kartu di layar sempit: kode dan status di baris atas, judul, unit dan kategori, lalu batas waktu dan tanggal
- * masuk. Kotak Masuk dan Pengaduan Unit Saya di bawah 900 px, Ruang Kerja WBS di bawah 1000 px, tabel lain di bawah
+ * masuk. Kotak Masuk dan Pengaduan Unit Saya di bawah 1024 px, Ruang Kerja WBS di bawah 1000 px, tabel lain di bawah
  * 760 px.
  */
-@media (max-width: 899.98px) {
+@media (max-width: 1023.98px) {
+    .sigap-tabel-pengaduan a.fi-ta-col:focus-visible { outline-offset: 2px; }
+
     .sigap-tabel-pengaduan .fi-ta-table,
     .sigap-tabel-pengaduan .fi-ta-table > tbody {
         display: block;
@@ -970,6 +1012,8 @@ select.fi-select-input,
 }
 
 @media (max-width: 999.98px) {
+    .sigap-tabel-wbs a.fi-ta-col:focus-visible { outline-offset: 2px; }
+
     .sigap-tabel-wbs .fi-ta-table,
     .sigap-tabel-wbs .fi-ta-table > tbody {
         display: block;
@@ -1074,6 +1118,8 @@ select.fi-select-input,
 
 /* Tabel lain (Hasil WBS, Laporan Dialihkan, Pengguna, Unit, Log Audit): kartu sederhana di bawah 760 px. */
 @media (max-width: 759.98px) {
+    .sigap-tabel-ringkas a.fi-ta-col:focus-visible { outline-offset: 2px; }
+
     .sigap-tabel-ringkas .fi-ta-table,
     .sigap-tabel-ringkas .fi-ta-table > tbody {
         display: block;
